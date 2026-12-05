@@ -1,0 +1,25 @@
+[Unit]
+Description=Jianlian DeepSeek Harness runtime
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/jianlian/services/harness
+Environment=HERMES_HOME=/root/.hermes
+Environment=CHASSIS_SOUL=/root/jianlian/services/agent/SOUL.md
+Environment=WRAPPER_PERSONA_DIR=/root/jianlian/services/agent/personas
+Environment=HARNESS_PORT=8791
+Environment=JIANLIAN_PYTHON=/opt/chassis/venv/bin/python
+Environment=CHASSIS_NODE=/usr/local/bin/node
+Environment=CHASSIS_LOCAL_BASE=http://127.0.0.1:8799/v1
+Environment=CHASSIS_MCP_ZIWEI=/root/ziwei-mcp/server.js
+Environment=CHASSIS_MCP_LONGBRIDGE=/root/longbridge-mcp/server.js
+Environment=LONGBRIDGE_CLI=/usr/local/bin/longbridge
+ExecStart=/usr/local/bin/node bridge.mjs
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

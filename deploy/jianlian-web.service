@@ -1,0 +1,17 @@
+[Unit]
+Description=Jianlian Web (Next.js) —— 建联前端 + BFF
+After=network-online.target future-sim.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/jianlian/apps/web
+# Next 自动读 .env.local(生产模式也读);HERMES_URL 指向本机 chassis :8790
+ExecStart=/usr/bin/npx next start -p 3000
+Restart=always
+RestartSec=3
+# 给 2 核机留点余量,避免和 Hermes 抢崩
+Environment=NODE_OPTIONS=--max-old-space-size=1536
+
+[Install]
+WantedBy=multi-user.target

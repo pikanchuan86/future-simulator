@@ -1,0 +1,11 @@
+{
+  "name": "longbridge-mcp",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "长桥行情 MCP —— 包装 longbridge CLI 供 Hermes 调用做选股/股票研究",
+  "main": "server.js",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.23.0"
+  }
+}

@@ -1,0 +1,30 @@
+[Unit]
+Description=Jianlian chassis (orchestration + thin agent loop)
+After=network-online.target jianlian-harness.service
+Wants=network-online.target
+Requires=jianlian-harness.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/jianlian/services/chassis
+Environment=HERMES_HOME=/root/.hermes
+Environment=CHASSIS_SOUL=/root/jianlian/services/agent/SOUL.md
+Environment=WRAPPER_PERSONA_DIR=/root/jianlian/services/agent/personas
+Environment=CHASSIS_PORT=8790
+Environment=CHASSIS_ENGINE=deepseek-harness
+Environment=DEEPSEEK_HARNESS_URL=http://127.0.0.1:8791
+Environment=CHASSIS_PROXY_URL=http://127.0.0.1:7899
+Environment=CHASSIS_LOOP_PROVIDERS=default,local-qwen
+# 8788 is only a rollback target; the current local chassis listens on 8790.
+Environment=CHASSIS_LEGACY_URL=http://127.0.0.1:8788
+Environment=CHASSIS_PROXY_PROVIDERS=
+Environment=CHASSIS_MCP_ZIWEI=/root/ziwei-mcp/server.js
+Environment=CHASSIS_MCP_LONGBRIDGE=/root/longbridge-mcp/server.js
+Environment=CHASSIS_NODE=/usr/local/bin/node
+ExecStart=/opt/chassis/venv/bin/python app.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

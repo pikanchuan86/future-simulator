@@ -1,0 +1,121 @@
+# SDK 0.2 public profile: MCP only, never the default shell or filesystem tools.
+- id: llm-deepseek
+  disabled: true
+- id: persistent-bash
+  disabled: true
+- id: persistent-pwsh
+  disabled: true
+- id: terminal-bash
+  disabled: true
+- id: terminal-pwsh
+  disabled: true
+- id: pty
+  disabled: true
+- id: tool-fs
+  disabled: true
+- id: tool-working-directory
+  disabled: true
+- id: sandbox-policy
+  config:
+    mode: read-only
+    workspaceRoot: !!js process.env.JIANLIAN_CHASSIS_DIR
+- id: system-prompt
+  config:
+    includeHarnessIdentity: false
+    includeRuntimeContext: false
+    personaPrefix: !!js process.env.DSH_SYSTEM_PROMPT
+- id: sessions
+  config:
+    root: !!js process.env.DSH_SESSION_ROOT
+    compression: zstd
+
+- insert:
+    - id: jianlian-live-stream
+      name: './live-stream.mjs'
+    - id: llm-pi-ai
+      name: '@deepseek-ai/dsh-llm-pi-ai'
+      config:
+        providers:
+          jianlian-model:
+            apiKeyEnv: JIANLIAN_MODEL_KEY
+            api: openai-completions
+            baseURL: !!js process.env.JIANLIAN_MODEL_BASE
+            defaultContextWindow: !!js Number(process.env.DSH_CONTEXT_WINDOW ?? 32768)
+            defaultMaxTokens: !!js Number(process.env.DSH_MAX_TOKENS ?? 4096)
+            streamIdleTimeoutMs: 120000
+            retryPolicy:
+              mode: normal
+              maxRetries: 2
+              backoff:
+                initialDelayMs: 300
+                maxDelayMs: 3000
+                jitterRatio: 0.1
+            compat:
+              supportsStore: false
+              supportsDeveloperRole: false
+              # 2026-11-25: 改为发送 reasoning.effort。OpenRouter 免费模型(如
+              # nemotron-3.5-lightning)默认吐大量 reasoning,实测 effort=none 后
+              # reasoning 从 2057 字降到 0、正文质量不降。发给商汤时该字段被忽略,
+              # 不会报错(已实测),所以主力与备选共用一份 compat。
+              supportsReasoningEffort: true
+              supportsUsageInStreaming: false
+              maxTokensField: max_tokens
+              thinkingFormat: openrouter
+              chatTemplateArgs:
+                enable_thinking: false
+            models:
+              - id: !!js process.env.JIANLIAN_MODEL
+                input: [text]
+                # off 留空即可(SDK 只允许 off 不带 wire 值);其余级别声明真实 wire 值。
+                reasoningEfforts:
+                  off: null
+                  minimal: minimal
+                  low: low
+                  medium: medium
+                  high: high
+                contextWindow: !!js Number(process.env.DSH_CONTEXT_WINDOW ?? 32768)
+                maxTokens: !!js Number(process.env.DSH_MAX_TOKENS ?? 4096)
+
+    - id: session-checkpoints
+      name: '@deepseek-ai/dsh-session-checkpoint-policy'
+    - id: timeout-policy
+      name: '@deepseek-ai/dsh-tool-call-timeout-policy'
+
+    - id: mcp-web
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: web
+        transport: stdio
+        command: !!js process.env.JIANLIAN_PYTHON
+        args: [!!js process.env.JIANLIAN_WEB_MCP]
+        cwd: !!js process.env.JIANLIAN_CHASSIS_DIR
+        env:
+          HERMES_HOME: !!js process.env.HERMES_HOME ?? ''
+          TAVILY_API_KEY: !!js process.env.TAVILY_API_KEY ?? ''
+          CHASSIS_PROXY_URL: !!js process.env.CHASSIS_PROXY_URL ?? ''
+          WRAPPER_PROXY_URL: !!js process.env.WRAPPER_PROXY_URL ?? ''
+        toolCallTimeoutMs: 40000
+        failOnStartupError: true
+
+    - id: mcp-ziwei
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: ziwei
+        transport: stdio
+        command: !!js process.env.JIANLIAN_NODE
+        args: [!!js process.env.JIANLIAN_MCP_ZIWEI]
+        toolCallTimeoutMs: 40000
+        failOnStartupError: false
+
+    - id: mcp-longbridge
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: longbridge
+        transport: stdio
+        command: !!js process.env.JIANLIAN_NODE
+        args: [!!js process.env.JIANLIAN_MCP_LONGBRIDGE]
+        env:
+          HOME: !!js process.env.HOME ?? ''
+          LONGBRIDGE_CLI: !!js process.env.JIANLIAN_LONGBRIDGE_CLI
+        toolCallTimeoutMs: 40000
+        failOnStartupError: false

@@ -1,0 +1,23 @@
+{
+  "name": "jianlian-deepseek-harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "start": "node bridge.mjs"
+  },
+  "dependencies": {
+    "eventsource-parser": "^3.1.1",
+    "@deepseek-ai/cordis": "4.0.5",
+    "@deepseek-ai/dsh-llm-pi-ai": "0.2.1-rc.3",
+    "@deepseek-ai/dsh-mcp-client": "0.2.1-rc.3",
+    "@deepseek-ai/dsh-sdk-client": "0.2.1-rc.3",
+    "@deepseek-ai/dsh-sdk-minimal": "0.2.1-rc.3",
+    "@deepseek-ai/dsh-session-checkpoint-policy": "0.2.1-rc.3",
+    "@deepseek-ai/dsh-tool-call-timeout-policy": "0.2.1-rc.3",
+    "js-yaml": "^4.1.0"
+  }
+}
