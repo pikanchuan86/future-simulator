@@ -17,32 +17,6 @@ class ToolError(RuntimeError):
     pass
 
 
-# ------------------------------------------------------------------ 内建
-
-_WEB_TOOLS = [
-    {
-        "name": "web_search",
-        "description": "联网搜索。用于核实实时/可变的事实(新闻、数据、近况)。返回标题+摘要+URL。",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "搜索关键词"},
-                "max_results": {"type": "integer", "default": 5},
-            },
-            "required": ["query"],
-        },
-    },
-    {
-        "name": "web_fetch",
-        "description": "抓取一个网页 URL 的正文文本(截断)。用于读取来源原文。",
-        "parameters": {
-            "type": "object",
-            "properties": {"url": {"type": "string"}},
-            "required": ["url"],
-        },
-    },
-]
-
 _proxy_client: httpx.AsyncClient | None = None
 
 
@@ -159,10 +133,8 @@ async def web_fetch(url: str) -> str:
 # ------------------------------------------------------------- 意图 → 工具
 
 async def tools_for_intent(intent: str):
-    """返回 (工具schema列表, 名字→执行函数映射)。检索类只读工具,进程内执行。"""
-    specs = list(_WEB_TOOLS)
-    dispatch = {
+    """返回只读检索工具分发映射。"""
+    return [], {
         "web_search": lambda a: web_search(a.get("query", ""), a.get("max_results", 5)),
         "web_fetch": lambda a: web_fetch(a.get("url", "")),
     }
-    return specs, dispatch

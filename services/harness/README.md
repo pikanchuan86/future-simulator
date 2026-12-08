@@ -3,8 +3,8 @@
 DeepSeek Harness `0.1.1-rc.2` 的产品化运行组合，监听 `127.0.0.1:8791`。
 
 - `bridge.mjs`: HTTP/NDJSON 到官方 TypeScript SDK/JSON-RPC Runtime 的适配层。
-- `cordis.yml`: 模型、会话和 MCP 插件组合。
-- 只开放 Web、紫微和长桥只读 MCP；不加载 Bash、文件编辑、子代理、技能或后台任务。
+- `cordis-sdk.yml`: 模型、会话和只读 Web MCP 组合。
+- 只开放 Web 只读 MCP；禁用 Bash、文件编辑、PTY、工作目录等高权限工具。
 - 模型继续使用 `HARNESS_MODEL_BASE` 指向的本机 OpenAI 兼容端点。
 
 Chassis `:8790` 仍是唯一面向 BFF 的入口，负责鉴权、并发、运行日志、建联事件协议和预测卡片后处理。

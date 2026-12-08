@@ -37,5 +37,5 @@ test('pinned SDK profile exposes no shell, filesystem or delegation tools', () =
   assert.equal(rows.get('system-prompt').config.includeHarnessIdentity, false)
   assert.equal(rows.get('llm-deepseek').disabled, true)
   assert.deepEqual(Object.keys(rows.get('llm-pi-ai').config.providers), ['jianlian-model'])
-  assert.deepEqual(enabled.filter(r => r.name.endsWith('dsh-mcp-client')).map(r => r.config.serverName).sort(), ['longbridge', 'web', 'ziwei'])
+  assert.deepEqual(enabled.filter(r => r.name.endsWith('dsh-mcp-client')).map(r => r.config.serverName).sort(), ['web'])
 })

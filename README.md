@@ -21,9 +21,8 @@
 ├── apps/web/              Next.js 16 (App Router) + React 19 + TypeScript + Tailwind v4 前端与 BFF
 ├── services/chassis/      Python FastAPI 底盘：协议适配、联网检索、来源校验、结果卡与运行日志
 ├── services/harness/      Node.js DeepSeek Harness SDK 运行桥接、流式撤回与上游观测代理
-├── services/agent/        SOUL.md 核心指令、思考框架 (personas/) 与只读 MCP 工具
+├── services/agent/        SOUL.md 核心指令与思考框架 (personas/)
 ├── deploy/                部署脚本示例与 Cloudflare 隧道健康监控
-├── evals/                 意图分流与推演质量评估脚本
 └── .env.example           环境变量模板
 ```
 

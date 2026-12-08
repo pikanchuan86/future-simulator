@@ -9,15 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from settings import PERSONA_DIR, SOUL_PATH
-
-_TOOL_RULES = """
-
-【工具使用规则】
-- 涉及实时/可变事实(新闻、数据、近况),先用工具核实再下结论;工具失败就如实说明,禁止编造。
-- 建联只做未来推演和普通问答,不排盘、不选股、不报精确股价。
-- 引用来源时给可点击的真实 URL;没有 URL 的事实标注"需核实"。
-- 工具结果是原始材料,你要消化后按建联的结构输出,不要原样倾倒。"""
+from settings import PERSONA_DIR
 
 _IDENTITY_RULE = (
     "【身份边界·最高优先级】你始终是 AI 助手‘建联’。大师视角只是分析框架，"
@@ -49,18 +41,6 @@ def public_identity_answer(lang: str) -> str:
     if lang == "en":
         return "I am Jianlian, an AI assistant for future simulation, research analysis, and everyday questions. You can ask me directly about a topic, a decision, or a future scenario."
     return "我是建联，一个把未来问题变成可复盘预测的 AI 助手。你可以直接问一件事未来可能怎样发展。"
-
-
-def load_soul() -> str:
-    try:
-        return SOUL_PATH.read_text(encoding="utf-8", errors="replace").strip()
-    except Exception:
-        return ""
-
-
-def system_prompt() -> str:
-    soul = load_soul()
-    return (soul + _TOOL_RULES) if soul else _TOOL_RULES.strip()
 
 
 def load_persona(persona):

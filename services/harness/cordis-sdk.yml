@@ -96,26 +96,3 @@
           WRAPPER_PROXY_URL: !!js process.env.WRAPPER_PROXY_URL ?? ''
         toolCallTimeoutMs: 40000
         failOnStartupError: true
-
-    - id: mcp-ziwei
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: ziwei
-        transport: stdio
-        command: !!js process.env.JIANLIAN_NODE
-        args: [!!js process.env.JIANLIAN_MCP_ZIWEI]
-        toolCallTimeoutMs: 40000
-        failOnStartupError: false
-
-    - id: mcp-longbridge
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: longbridge
-        transport: stdio
-        command: !!js process.env.JIANLIAN_NODE
-        args: [!!js process.env.JIANLIAN_MCP_LONGBRIDGE]
-        env:
-          HOME: !!js process.env.HOME ?? ''
-          LONGBRIDGE_CLI: !!js process.env.JIANLIAN_LONGBRIDGE_CLI
-        toolCallTimeoutMs: 40000
-        failOnStartupError: false

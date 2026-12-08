@@ -1,10 +1,7 @@
-"""建联底盘(chassis):自有编排 + 薄 agent loop。
-
-对外 NDJSON /chat /runs 契约;step/kimi/deepseek 直连模型 API + MCP。
-不再代理 Hermes;未知 provider 显式报错。
-"""
+"""建联底盘 (chassis): 公网 NDJSON /runs /chat 协议适配、鉴权、并发与事件日志。"""
 
 import asyncio
+import datetime
 import json
 import re
 import uuid
@@ -14,59 +11,26 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from harness_loop import run_harness_loop
-from loop import run_loop
 from providers import ProviderError
 from runlog import append_event_log, recent_events, recent_runs
 from settings import (
     ENGINE,
     HARNESS_URL,
-    LEGACY_URL,
     LOOP_PROVIDERS,
     MAX_CONCURRENT_RUNS,
     MAX_SECONDS,
     PORT,
-    PROXY_PROVIDERS,
     PUBLIC_ENGINE_ERROR,
     PUBLIC_TIMEOUT_ERROR,
     TOKEN,
 )
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-
 MODEL_CLIENT = httpx.AsyncClient(
     trust_env=False,
     timeout=httpx.Timeout(connect=10.0, read=180.0, write=30.0, pool=30.0),
 )
-LEGACY_CLIENT = httpx.AsyncClient(
-    trust_env=False,
-    timeout=httpx.Timeout(connect=5.0, read=300.0, write=30.0, pool=30.0),
-)
 RUN_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_RUNS)
-
-
-async def proxy_runs(envelope: dict):
-    """把 run 原样转发给引擎位B(Hermes wrapper),流式回传。"""
-    upstream = LEGACY_CLIENT.build_request(
-        "POST",
-        LEGACY_URL + "/runs",
-        headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"},
-        content=json.dumps(envelope, ensure_ascii=False).encode(),
-    )
-    response = await LEGACY_CLIENT.send(upstream, stream=True)
-
-    async def body_iter():
-        try:
-            async for chunk in response.aiter_bytes():
-                yield chunk
-        finally:
-            await response.aclose()
-
-    return StreamingResponse(
-        body_iter(),
-        status_code=response.status_code,
-        media_type="application/x-ndjson; charset=utf-8",
-        headers={"Cache-Control": "no-cache, no-transform"},
-    )
 
 
 def authorized(request: Request) -> bool:
@@ -74,14 +38,12 @@ def authorized(request: Request) -> bool:
 
 
 def legacy_to_v2(body: dict) -> dict:
-    model = str(body.get("model") or "")
-    provider = str(body.get("provider") or "")
     return {
         "metadata": {"requestId": str(uuid.uuid4()), "protocolVersion": "legacy-adapter"},
         "intent": str(body.get("intent") or "normal"),
         "lang": str(body.get("lang") or "zh"),
         "persona": str(body.get("persona") or ""),
-        "model": {"model": model, "provider": provider},
+        "model": {"model": str(body.get("model") or ""), "provider": str(body.get("provider") or "")},
         "messages": [{"role": "user", "content": str(body.get("prompt") or "")}],
         "context": {},
     }
@@ -132,19 +94,15 @@ async def post_events(request: Request):
     event_name = str(body.get("event_name") or "")[:60]
     if not re.match(r"^[a-z][a-z0-9_]{1,59}$", event_name):
         return JSONResponse({"error": "invalid event"}, status_code=400)
-    import datetime
-
-    append_event_log(
-        {
-            "event_name": event_name,
-            "anonymous_id": str(body.get("anonymous_id") or "")[:80] or None,
-            "session_id": str(body.get("session_id") or "")[:80] or None,
-            "user_id": str(body.get("user_id") or "")[:80] or None,
-            "path": str(body.get("path") or "/")[:120],
-            "metadata": body.get("metadata") if isinstance(body.get("metadata"), dict) else {},
-            "occurred_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        }
-    )
+    append_event_log({
+        "event_name": event_name,
+        "anonymous_id": str(body.get("anonymous_id") or "")[:80] or None,
+        "session_id": str(body.get("session_id") or "")[:80] or None,
+        "user_id": str(body.get("user_id") or "")[:80] or None,
+        "path": str(body.get("path") or "/")[:120],
+        "metadata": body.get("metadata") if isinstance(body.get("metadata"), dict) else {},
+        "occurred_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    })
     return JSONResponse({"ok": True}, status_code=202)
 
 
@@ -152,41 +110,15 @@ async def post_events(request: Request):
 @app.get("/image/jobs/{job_id}")
 @app.get("/media/{name}")
 async def image_removed():
-    return JSONResponse(
-        {"error": "image generation removed; Hermes engine retired"},
-        status_code=410,
-    )
+    return JSONResponse({"error": "image generation removed"}, status_code=410)
 
 
 async def run_ndjson(envelope: dict):
-    """执行薄 loop,产出 NDJSON 行。"""
     queue: asyncio.Queue = asyncio.Queue()
     DONE = object()
 
     async def emit(event: dict):
         await queue.put(json.dumps(event, ensure_ascii=False) + "\n")
-
-    async def worker():
-        try:
-            async with asyncio.timeout(MAX_SECONDS), RUN_SEMAPHORE:
-                if ENGINE == "deepseek-harness":
-                    await run_harness_loop(MODEL_CLIENT, envelope, emit)
-                else:
-                    await run_loop(MODEL_CLIENT, envelope, emit)
-        except (TimeoutError, asyncio.TimeoutError):
-            await emit_safe({"type": "error", "text": PUBLIC_TIMEOUT_ERROR})
-        except ProviderError as exc:
-            await emit_safe(
-                {
-                    "type": "error",
-                    "text": PUBLIC_ENGINE_ERROR,
-                    "meta": {"detail": str(exc)[:200]},
-                }
-            )
-        except Exception:
-            await emit_safe({"type": "error", "text": PUBLIC_ENGINE_ERROR})
-        finally:
-            await queue.put(DONE)
 
     async def emit_safe(event: dict):
         try:
@@ -194,12 +126,22 @@ async def run_ndjson(envelope: dict):
         except Exception:
             pass
 
+    async def worker():
+        try:
+            async with asyncio.timeout(MAX_SECONDS), RUN_SEMAPHORE:
+                await run_harness_loop(MODEL_CLIENT, envelope, emit)
+        except (TimeoutError, asyncio.TimeoutError):
+            await emit_safe({"type": "error", "text": PUBLIC_TIMEOUT_ERROR})
+        except ProviderError as exc:
+            await emit_safe({"type": "error", "text": PUBLIC_ENGINE_ERROR, "meta": {"detail": str(exc)[:200]}})
+        except Exception:
+            await emit_safe({"type": "error", "text": PUBLIC_ENGINE_ERROR})
+        finally:
+            await queue.put(DONE)
+
     task = asyncio.create_task(worker())
     try:
-        while True:
-            item = await queue.get()
-            if item is DONE:
-                break
+        while (item := await queue.get()) is not DONE:
             yield item
     finally:
         task.cancel()
@@ -210,9 +152,8 @@ async def run_ndjson(envelope: dict):
 async def runs(request: Request):
     if not authorized(request):
         return Response(status_code=401)
-    raw = await request.body()
     try:
-        body = json.loads(raw or b"{}")
+        body = json.loads(await request.body() or b"{}")
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
 
@@ -225,15 +166,9 @@ async def runs(request: Request):
 
     model_spec = envelope.get("model") if isinstance(envelope.get("model"), dict) else {}
     provider_key = str(model_spec.get("provider") or "") or "default"
-    if provider_key in PROXY_PROVIDERS:
-        # OAuth 登录态 provider(gpt-5.5/grok-4.5)→ 引擎位B
-        return await proxy_runs(envelope)
     if provider_key not in LOOP_PROVIDERS:
         return JSONResponse(
-            {
-                "error": f"unsupported provider: {provider_key}",
-                "supported": sorted(LOOP_PROVIDERS | PROXY_PROVIDERS),
-            },
+            {"error": f"unsupported provider: {provider_key}", "supported": sorted(LOOP_PROVIDERS)},
             status_code=400,
         )
 
@@ -252,6 +187,4 @@ async def root():
 if __name__ == "__main__":
     import uvicorn
 
-    if not TOKEN:
-        raise SystemExit("wrapper token is not configured")
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
