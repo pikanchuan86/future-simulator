@@ -30,7 +30,7 @@ def _should_use_direct_fast_path(body: dict, intent: str, last_user: str) -> boo
         return False
     custom_system = str(body.get("system") or "").strip()
     metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    if metadata.get("ziweiMode") is True or ("紫微" in custom_system):
+    if metadata.get("ziweiMode") is True or ("紫微" in custom_system or "紫薇" in custom_system):
         return True
     return not _REALTIME_SEARCH_RE.search(last_user)
 
@@ -38,7 +38,7 @@ def _should_use_direct_fast_path(body: dict, intent: str, last_user: str) -> boo
 def _build_direct_messages(body: dict, lang: str) -> list[dict]:
     custom_system = str(body.get("system") or "").strip()
     persona_text = promptkit.load_persona(str(body.get("persona") or ""))
-    if custom_system and "紫微" in custom_system:
+    if custom_system and ("紫微" in custom_system or "紫薇" in custom_system):
         sys_prompt = promptkit._IDENTITY_RULE + "\n\n" + custom_system
     else:
         today = datetime.date.today().isoformat()

@@ -450,7 +450,7 @@ export function ZiweiChatApp() {
       content: "",
       castSummary,
       synastryNote,
-      statusText: chartForPrompt ? "先生正在观盘思量…" : "先生正在听你说…",
+      statusText: chartForPrompt ? "大师正在观盘思量…" : "大师正在听你说…",
     };
 
     shouldStickBottomRef.current = true;
@@ -487,7 +487,7 @@ export function ZiweiChatApp() {
       });
 
       if (!res.ok || !res.body) {
-        throw new Error(`暂时连不上先生（HTTP ${res.status}）`);
+        throw new Error(`暂时连不上大师（HTTP ${res.status}）`);
       }
 
       const reader = res.body.getReader();
@@ -610,7 +610,7 @@ export function ZiweiChatApp() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `紫微先生签文-${targetDate}.png`;
+      a.download = `紫薇大师签文-${targetDate}.png`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     } finally {
@@ -659,7 +659,7 @@ export function ZiweiChatApp() {
             isInk ? "border-[#11141C]/25" : "border-[#FCF8F0]/35"
           }`}
         />
-        微
+        薇
       </div>
     );
   };
@@ -672,7 +672,7 @@ export function ZiweiChatApp() {
           {chopSeal("sm")}
           <div>
             <div className="font-serif-cn text-[15px] font-bold leading-none tracking-wide">
-              紫微先生
+              紫薇大师
             </div>
             <div className="mt-1 text-[10.5px] opacity-50">{yearGanzhi} · 坐堂断事</div>
           </div>
@@ -913,7 +913,7 @@ export function ZiweiChatApp() {
             <Menu className="w-5 h-5" />
           </button>
 
-          <span className="font-serif-cn text-[15.5px] font-bold tracking-[0.12em]">紫微先生</span>
+          <span className="font-serif-cn text-[15.5px] font-bold tracking-[0.12em]">紫薇大师</span>
 
           <button
             type="button"
@@ -1057,10 +1057,10 @@ export function ZiweiChatApp() {
                               isInk ? "bg-[#EBC87D]/20 text-[#EBC87D]" : "bg-[#9E2A2B]/12 text-[#9E2A2B]"
                             }`}
                           >
-                            微
+                            薇
                           </span>
                           <span className="font-serif-cn text-[13.5px] font-semibold opacity-80">
-                            紫微先生
+                            紫薇大师
                           </span>
                         </div>
 
@@ -1347,14 +1347,14 @@ export function ZiweiChatApp() {
                 onClick={() => {
                   setChartModalOpen(false);
                   void sendQuestion(
-                    `先生，顺便帮我细看一下我的「${focusPalace.name}」，今年这里有什么讲究？`,
+                    `大师，顺便帮我细看一下我的「${focusPalace.name}」，今年这里有什么讲究？`,
                   );
                 }}
                 className={`rounded-xl px-3.5 py-1.5 font-serif-cn font-bold cursor-pointer shrink-0 ${
                   isInk ? "bg-[#EBC87D] text-[#0B0D12]" : "bg-[#9E2A2B] text-[#FCF9F3]"
                 }`}
               >
-                问先生这一宫
+                问大师这一宫
               </button>
             </div>
           </div>

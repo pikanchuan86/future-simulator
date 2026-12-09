@@ -34,25 +34,25 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://jianlian.site"),
   title: {
-    default: "紫微先生",
-    template: "%s · 紫微先生",
+    default: "紫薇大师",
+    template: "%s · 紫薇大师",
   },
   description:
-    "紫微先生：坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，像老先生面对面讲透现实取舍。",
+    "紫薇大师：坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，像大师面对面讲透现实取舍。",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "紫微先生",
+    title: "紫薇大师",
     description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，讲透现实取舍。",
     url: "https://jianlian.site",
-    siteName: "紫微先生",
+    siteName: "紫薇大师",
     locale: "zh_CN",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "紫微先生",
+    title: "紫薇大师",
     description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，讲透现实取舍。",
   },
 };

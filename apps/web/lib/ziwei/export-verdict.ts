@@ -114,12 +114,12 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
   ctx.font = 'bold 34px "Songti SC", "STSong", "Noto Serif SC", Georgia, serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("微", W / 2, sealY + 36);
+  ctx.fillText("薇", W / 2, sealY + 36);
 
   // 岁次题款
   ctx.fillStyle = textSub;
   ctx.font = '500 20px "Songti SC", "STSong", "Noto Serif SC", serif';
-  ctx.fillText(`紫微先生 · ${input.yearGanzhi}`, W / 2, 204);
+  ctx.fillText(`紫薇大师 · ${input.yearGanzhi}`, W / 2, 204);
 
   // 细分隔线
   ctx.strokeStyle = borderInner;

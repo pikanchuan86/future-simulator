@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BRAND_RASTER_IMAGE } from "@/lib/brand";
 
-export const alt = "建联 · 未来模拟器";
+export const alt = "紫薇大师";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -19,7 +19,7 @@ export default async function OpenGraphImage() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          background: "#f7f9fc",
+          background: "#faf8f4",
           fontFamily: "sans-serif",
         }}
       >
@@ -35,19 +35,19 @@ export default async function OpenGraphImage() {
             letterSpacing: 0,
           }}
         >
-          建联 · 未来模拟器
+          紫薇大师
         </div>
         <div
           style={{
             marginTop: 20,
             fontSize: 28,
-            color: "#52525b",
+            color: "#6b6157",
             maxWidth: 800,
             textAlign: "center",
             lineHeight: 1.4,
           }}
         >
-          从当下的线索，看见未来的可能。
+          坐堂观盘，谈人论事。
         </div>
       </div>
     ),

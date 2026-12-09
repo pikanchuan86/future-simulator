@@ -201,7 +201,7 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
             isInk ? "bg-[#EBC87D] text-[#0E1117]" : "bg-[#9E2A2B] text-[#FCF9F3]"
           }`}
         >
-          报给先生起盘
+          报给大师起盘
         </button>
       </form>
     </div>

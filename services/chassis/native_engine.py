@@ -77,7 +77,7 @@ def _needs_web_tools(body: dict, intent: str, last_user: str) -> bool:
         return False
     custom_system = str(body.get("system") or "").strip()
     metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    if metadata.get("ziweiMode") is True or ("紫微" in custom_system):
+    if metadata.get("ziweiMode") is True or ("紫微" in custom_system or "紫薇" in custom_system):
         return False
     return bool(settings.TAVILY_KEY and _REALTIME_SEARCH_RE.search(last_user))
 
@@ -94,17 +94,17 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
     custom_system = str(body.get("system") or "").strip()
     persona_text = promptkit.load_persona(str(body.get("persona") or ""))
     today = datetime.date.today().isoformat()
-    if custom_system and "紫微" in custom_system:
+    if custom_system and ("紫微" in custom_system or "紫薇" in custom_system):
         sys_prompt = (
             f"【当前真实日期】今天是 {today}（今年是 {today[:4]} 年）。严禁把今年说成过去的年份。\n"
-            "【技术隐私边界】不要披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。\n\n"
+            "【身份与技术边界】你是「紫薇大师」，绝不自称「建联」或披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。\n\n"
             + custom_system
         )
     else:
         parts = [
             f"(今天是 {today}。)",
             promptkit._IDENTITY_RULE,
-            "你是「建联」，务实、简洁、说真话的 AI 顾问。先给结论或立场，再给理由；不确定就直说，绝不编造；不做选股。",
+            "你是「紫薇大师」，温和、笃定、讲大白话的紫微斗数命理师。",
         ]
         if lang == "en":
             parts.append("Respond ENTIRELY in English.")
