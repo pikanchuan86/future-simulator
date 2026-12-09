@@ -249,39 +249,38 @@ export function ZiweiWorkbench({ onSwitchToFuture }: Props) {
   return (
     <div
       className={`min-h-dvh flex flex-col transition-colors duration-200 ${
-        isInk ? "bg-[#0d1016] text-slate-100" : "bg-[#f6f1e7] text-stone-900"
+        isInk ? "zw-surface-ink text-slate-100" : "zw-surface-xuan text-[#2C2520]"
       }`}
     >
-      {/* 顶部工作台导航栏 */}
+      {/* 极简三区顶栏（克制呼吸感，告别杂乱工具条） */}
       <header
         className={`sticky top-0 z-30 border-b backdrop-blur-md ${
           isInk
-            ? "border-[#232936] bg-[#0d1016]/90"
-            : "border-[#e4dac8] bg-[#f6f1e7]/90"
+            ? "border-[#1E2330] bg-[#0B0D12]/88"
+            : "border-[#E2D9C8] bg-[#F3EDE2]/88"
         }`}
       >
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
-          {/* 左：品牌 + 主模式切换（紫微命盘 / 未来推演） */}
-          <div className="flex items-center gap-2 sm:gap-3">
+        <div className="mx-auto flex max-w-[1520px] items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
+          {/* 左：篆印品牌 + 极简双模分段器 */}
+          <div className="flex items-center gap-2.5 sm:gap-3.5">
             <div className="flex items-center gap-2">
               <div
-                className={`flex h-8 w-8 items-center justify-center rounded-xl font-display text-sm font-bold ${
-                  isInk ? "bg-amber-400 text-slate-950" : "bg-[#8b2635] text-white"
+                className={`zw-seal h-8 w-8 rounded-lg text-[15px] shadow-xs ${
+                  isInk
+                    ? "bg-[#EBC87D] text-[#0B0D12]"
+                    : "bg-[#9E2A2B] text-[#FCF9F3]"
                 }`}
               >
                 建
               </div>
-              <div className="leading-tight hidden sm:block">
-                <div className="font-display text-sm font-semibold">建联 · 紫微天机</div>
-                <div className={`text-[10px] ${isInk ? "text-slate-400" : "text-stone-500"}`}>
-                  确定性活盘 · 飞星四化 · 本机 AI 断事
-                </div>
+              <div className="leading-tight hidden md:block">
+                <div className="font-serif-cn text-[15px] font-bold tracking-wider">建联 · 紫微天机</div>
               </div>
             </div>
 
             <div
-              className={`flex items-center rounded-xl border p-0.5 text-xs ${
-                isInk ? "border-white/10 bg-white/[0.03]" : "border-[#dfd5c3] bg-white/80"
+              className={`inline-flex items-center rounded-xl border p-0.5 text-xs ${
+                isInk ? "border-white/[0.08] bg-[#11141C]" : "border-[#DFD5C2] bg-[#FCF9F3]"
               }`}
               role="tablist"
               aria-label="工作台模式"
@@ -290,8 +289,8 @@ export function ZiweiWorkbench({ onSwitchToFuture }: Props) {
                 type="button"
                 role="tab"
                 aria-selected={true}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold cursor-pointer ${
-                  isInk ? "bg-amber-400 text-slate-950" : "bg-[#8b2635] text-white"
+                className={`inline-flex items-center gap-1 rounded-[9px] px-2.5 py-1 font-serif-cn font-bold cursor-pointer ${
+                  isInk ? "bg-[#EBC87D] text-[#0B0D12]" : "bg-[#9E2A2B] text-[#FCF9F3]"
                 }`}
               >
                 <Compass className="w-3.5 h-3.5" />
@@ -302,8 +301,8 @@ export function ZiweiWorkbench({ onSwitchToFuture }: Props) {
                 role="tab"
                 aria-selected={false}
                 onClick={onSwitchToFuture}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 cursor-pointer transition ${
-                  isInk ? "text-slate-300 hover:bg-white/10" : "text-stone-600 hover:bg-stone-100"
+                className={`inline-flex items-center gap-1 rounded-[9px] px-2.5 py-1 font-serif-cn cursor-pointer transition ${
+                  isInk ? "text-slate-400 hover:text-slate-200" : "text-[#6D6357] hover:text-[#2C2520]"
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -312,72 +311,73 @@ export function ZiweiWorkbench({ onSwitchToFuture }: Props) {
             </div>
           </div>
 
-          {/* 中：当前命盘切换 + 新建排盘 */}
-          <div className="flex items-center gap-1.5">
+          {/* 中：当前命盘药丸 + 新建排盘 */}
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => {
                 setDrawerTab("profiles");
                 setDrawerOpen(true);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs cursor-pointer transition min-w-0 ${
                 isInk
-                  ? "border-white/15 bg-white/[0.04] hover:bg-white/[0.08]"
-                  : "border-[#dfd5c3] bg-white hover:bg-[#fffaf0]"
+                  ? "border-white/12 bg-[#11141C] hover:border-[#EBC87D]/40"
+                  : "border-[#DFD5C2] bg-[#FCF9F3] hover:border-[#9E2A2B]/40"
               }`}
             >
-              <span className="max-w-[140px] sm:max-w-[220px] truncate font-semibold">
+              <span className="max-w-[110px] sm:max-w-[200px] truncate font-serif-cn font-bold">
                 {activeProfile.name}
               </span>
-              <span className="hidden md:inline opacity-65 font-mono">
+              <span className="hidden lg:inline opacity-60 font-mono text-[11px]">
                 {chartState.chart.solarDate} {chartState.chart.shichen}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+              <ChevronDown className="w-3.5 h-3.5 opacity-55 shrink-0" />
             </button>
 
             <button
               type="button"
+              title="新建排盘"
               onClick={() => {
                 setDrawerTab("editor");
                 setDrawerOpen(true);
               }}
-              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                isInk ? "bg-amber-400 text-slate-950" : "bg-[#8b2635] text-white"
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-serif-cn font-bold cursor-pointer transition ${
+                isInk ? "bg-[#EBC87D] text-[#0B0D12]" : "bg-[#9E2A2B] text-[#FCF9F3]"
               }`}
             >
               <Plus className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">新建排盘</span>
+              <span className="hidden sm:inline">排新盘</span>
             </button>
           </div>
 
-          {/* 右：定盘 + 合盘 + 导出图 + 流派 + 飞星开关 + 全星开关 + 宣纸/墨玉主题 */}
-          <div className="flex items-center gap-1.5 text-xs flex-wrap">
+          {/* 右：定盘 · 合盘 · 存图 · 主题 */}
+          <div className="flex items-center gap-1 text-xs shrink-0">
             <button
               type="button"
               onClick={() => setRectifyOpen(true)}
               title="过往大事定盘校时"
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 sm:px-2.5 py-1.5 cursor-pointer transition ${
                 isInk
-                  ? "border-white/10 hover:bg-white/10"
-                  : "border-[#dfd5c3] bg-white hover:bg-stone-50"
+                  ? "border-white/10 hover:bg-white/[0.06]"
+                  : "border-[#DFD5C2] bg-[#FCF9F3] hover:bg-[#EFE7D8]"
               }`}
             >
-              <Clock className="w-3.5 h-3.5 opacity-75" />
-              <span>定盘</span>
+              <Clock className="w-3.5 h-3.5 opacity-70" />
+              <span className="hidden sm:inline font-serif-cn">定盘</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSynastryOpen(true)}
               title="双盘合盘对比"
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 sm:px-2.5 py-1.5 cursor-pointer transition ${
                 isInk
-                  ? "border-white/10 hover:bg-white/10"
-                  : "border-[#dfd5c3] bg-white hover:bg-stone-50"
+                  ? "border-white/10 hover:bg-white/[0.06]"
+                  : "border-[#DFD5C2] bg-[#FCF9F3] hover:bg-[#EFE7D8]"
               }`}
             >
-              <Users className="w-3.5 h-3.5 opacity-75" />
-              <span>合盘</span>
+              <Users className="w-3.5 h-3.5 opacity-70" />
+              <span className="hidden sm:inline font-serif-cn">合盘</span>
             </button>
 
             <button
@@ -385,82 +385,28 @@ export function ZiweiWorkbench({ onSwitchToFuture }: Props) {
               disabled={exporting}
               onClick={() => void handleExportPng()}
               title="导出高清 2x PNG 排盘长图"
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 cursor-pointer disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 sm:px-2.5 py-1.5 cursor-pointer disabled:opacity-50 transition ${
                 isInk
-                  ? "border-white/10 hover:bg-white/10"
-                  : "border-[#dfd5c3] bg-white hover:bg-stone-50"
+                  ? "border-white/10 hover:bg-white/[0.06]"
+                  : "border-[#DFD5C2] bg-[#FCF9F3] hover:bg-[#EFE7D8]"
               }`}
             >
-              <Download className="w-3.5 h-3.5 opacity-75" />
-              <span className="hidden md:inline">{exporting ? "导出中…" : "存图"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDrawerTab("school");
-                setDrawerOpen(true);
-              }}
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 cursor-pointer ${
-                isInk
-                  ? "border-white/10 hover:bg-white/10"
-                  : "border-[#dfd5c3] bg-white hover:bg-stone-50"
-              }`}
-            >
-              <Settings2 className="w-3.5 h-3.5 opacity-70" />
-              <span>{schoolMeta.shortName}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowFlyingLines((v) => !v)}
-              aria-pressed={showFlyingLines}
-              title="切换宫干飞星四化连线"
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 cursor-pointer transition ${
-                showFlyingLines
-                  ? isInk
-                    ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-300"
-                    : "border-emerald-600/50 bg-emerald-50 text-emerald-800"
-                  : isInk
-                    ? "border-white/10 opacity-60"
-                    : "border-[#dfd5c3] bg-white opacity-60"
-              }`}
-            >
-              <GitBranch className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">飞星线</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowAdjectiveStars((v) => !v)}
-              aria-pressed={showAdjectiveStars}
-              title="切换杂曜显示"
-              className={`hidden sm:inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 cursor-pointer transition ${
-                showAdjectiveStars
-                  ? isInk
-                    ? "border-white/20 bg-white/10"
-                    : "border-stone-400 bg-stone-100"
-                  : isInk
-                    ? "border-white/10 opacity-60"
-                    : "border-[#dfd5c3] bg-white opacity-60"
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">{showAdjectiveStars ? "全星" : "精简"}</span>
+              <Download className="w-3.5 h-3.5 opacity-70" />
+              <span className="hidden md:inline font-serif-cn">{exporting ? "导出中" : "存图"}</span>
             </button>
 
             <button
               type="button"
               onClick={toggleTheme}
-              title={isInk ? "切换宣纸暖白主题" : "切换墨玉深色主题"}
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 cursor-pointer ${
+              title={isInk ? "切换宣纸暖白" : "切换玄墨鎏金"}
+              aria-label="切换主题"
+              className={`inline-flex items-center justify-center rounded-xl border p-1.5 cursor-pointer transition ${
                 isInk
-                  ? "border-white/15 bg-white/[0.05] text-amber-300"
-                  : "border-[#dfd5c3] bg-white text-stone-700"
+                  ? "border-white/12 bg-[#11141C] text-[#EBC87D] hover:bg-white/10"
+                  : "border-[#DFD5C2] bg-[#FCF9F3] text-[#5C5349] hover:bg-[#EFE7D8]"
               }`}
             >
-              {isInk ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{isInk ? "宣纸" : "墨玉"}</span>
+              {isInk ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
           </div>
         </div>
@@ -475,45 +421,99 @@ export function ZiweiWorkbench({ onSwitchToFuture }: Props) {
         </div>
       )}
 
-      {/* 主工作区：桌面左右双栏（左 4×4 活盘 + 运限时间轴 / 右 AI 断盘与详析）；手机上下堆叠 */}
-      <main className="mx-auto w-full max-w-[1520px] flex-1 p-2.5 sm:p-4 lg:p-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4 items-start">
-          {/* 左侧 8 列：4×4 交互命盘（手机端支持全盘鸟瞰/大字单宫切换）+ 五层运限时间轴 */}
+      {/* 主工作区：桌面左右双栏 / 手机上下自然流 */}
+      <main className="mx-auto w-full max-w-[1520px] flex-1 px-2.5 py-3 sm:px-5 sm:py-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* 左侧 8 列：盘面微工具条 + 4×4 交互命盘 + 五层运限时间轴 */}
           <section className="lg:col-span-8 space-y-3 min-w-0">
-            {/* 手机端专属视图切换条 */}
-            <div className="flex sm:hidden items-center justify-between gap-2 text-xs">
-              <span className="opacity-70">排盘视图</span>
+            {/* 盘面上方极简微工具条（流派 / 飞星线 / 全星 / 手机单宫切） */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerTab("school");
+                    setDrawerOpen(true);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] cursor-pointer transition ${
+                    isInk
+                      ? "border-white/10 bg-[#11141C] text-slate-300 hover:border-white/20"
+                      : "border-[#DFD5C2] bg-[#FCF9F3] text-[#5C5349] hover:border-[#CBBFA8]"
+                  }`}
+                >
+                  <Settings2 className="w-3 h-3 opacity-70" />
+                  <span className="font-serif-cn">{schoolMeta.shortName}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowFlyingLines((v) => !v)}
+                  aria-pressed={showFlyingLines}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] cursor-pointer transition ${
+                    showFlyingLines
+                      ? isInk
+                        ? "border-[#52B788]/45 bg-[#52B788]/12 text-[#74C69D]"
+                        : "border-[#2D6A4F]/35 bg-[#2D6A4F]/[0.08] text-[#2D6A4F]"
+                      : isInk
+                        ? "border-white/10 text-slate-500"
+                        : "border-[#DFD5C2] bg-[#FCF9F3] text-[#9A8F80]"
+                  }`}
+                >
+                  <GitBranch className="w-3 h-3" />
+                  <span>飞星线</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAdjectiveStars((v) => !v)}
+                  aria-pressed={showAdjectiveStars}
+                  className={`hidden sm:inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] cursor-pointer transition ${
+                    showAdjectiveStars
+                      ? isInk
+                        ? "border-white/15 bg-white/[0.06] text-slate-200"
+                        : "border-[#CBBFA8] bg-[#EFE7D8] text-[#2C2520]"
+                      : isInk
+                        ? "border-white/10 text-slate-500"
+                        : "border-[#DFD5C2] bg-[#FCF9F3] text-[#9A8F80]"
+                  }`}
+                >
+                  <Eye className="w-3 h-3" />
+                  <span>{showAdjectiveStars ? "全星" : "精简"}</span>
+                </button>
+              </div>
+
+              {/* 手机端专属视图切换 */}
               <div
-                className={`inline-flex rounded-xl border p-0.5 ${
-                  isInk ? "border-white/15 bg-white/[0.03]" : "border-[#dfd5c3] bg-white"
+                className={`inline-flex sm:hidden rounded-xl border p-0.5 ${
+                  isInk ? "border-white/10 bg-[#11141C]" : "border-[#DFD5C2] bg-[#FCF9F3]"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setMobileFocus(false)}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] cursor-pointer ${
                     !mobileFocus
                       ? isInk
-                        ? "bg-amber-400 text-slate-950 font-semibold"
-                        : "bg-[#8b2635] text-white font-semibold"
-                      : "opacity-70"
+                        ? "bg-[#EBC87D] text-[#0B0D12] font-bold"
+                        : "bg-[#9E2A2B] text-[#FCF9F3] font-bold"
+                      : "opacity-65"
                   }`}
                 >
-                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <LayoutGrid className="w-3 h-3" />
                   4×4 全盘
                 </button>
                 <button
                   type="button"
                   onClick={() => setMobileFocus(true)}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] cursor-pointer ${
                     mobileFocus
                       ? isInk
-                        ? "bg-amber-400 text-slate-950 font-semibold"
-                        : "bg-[#8b2635] text-white font-semibold"
-                      : "opacity-70"
+                        ? "bg-[#EBC87D] text-[#0B0D12] font-bold"
+                        : "bg-[#9E2A2B] text-[#FCF9F3] font-bold"
+                      : "opacity-65"
                   }`}
                 >
-                  <SquareMenu className="w-3.5 h-3.5" />
+                  <SquareMenu className="w-3 h-3" />
                   大字单宫
                 </button>
               </div>

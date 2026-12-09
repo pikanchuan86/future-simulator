@@ -298,3 +298,50 @@ html:has(.theme-light) { background: #f7f9fc; color-scheme: light; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== 紫微天机 · 东方器物美学样式系统 ===== */
+:root {
+  --font-serif-cn: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+}
+
+.font-serif-cn {
+  font-family: var(--font-serif-cn);
+}
+
+.zw-vtext {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.04em;
+}
+
+.zw-surface-xuan {
+  background-color: #f3ede2;
+  background-image:
+    radial-gradient(ellipse at 18% 0%, rgba(180, 142, 92, 0.09), transparent 55%),
+    radial-gradient(ellipse at 85% 100%, rgba(158, 42, 43, 0.06), transparent 55%);
+}
+
+.zw-surface-ink {
+  background-color: #0b0d12;
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(212, 168, 83, 0.08), transparent 52%),
+    radial-gradient(ellipse at 82% 100%, rgba(56, 118, 168, 0.09), transparent 55%);
+}
+
+.zw-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif-cn);
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 3px;
+}
+
+.zw-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.zw-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

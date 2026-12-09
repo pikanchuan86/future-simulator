@@ -11,10 +11,10 @@ import { SCHOOLS, type MutagenType } from "./schools";
 import type { AstrolabeTheme } from "./storage";
 
 const MUTAGEN_HEX: Record<MutagenType, string> = {
-  禄: "#16a34a",
-  权: "#dc2626",
-  科: "#2563eb",
-  忌: "#9333ea",
+  禄: "#2D6A4F",
+  权: "#A4243B",
+  科: "#26547C",
+  忌: "#6B3A7A",
 };
 
 function drawRoundRect(
@@ -55,15 +55,15 @@ export async function renderAstrolabePng(options: {
   ctx.scale(scale, scale);
 
   const fontSans =
-    '-apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    '"Songti SC", "STSong", "Noto Serif SC", -apple-system, BlinkMacSystemFont, "PingFang SC", serif';
   const fontMono = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
 
   // 背景
-  ctx.fillStyle = isInk ? "#0d1016" : "#f6f1e7";
+  ctx.fillStyle = isInk ? "#0B0D12" : "#F3EDE2";
   ctx.fillRect(0, 0, width, height);
 
   // 顶部标题栏
-  ctx.fillStyle = isInk ? "#f3c677" : "#8b2635";
+  ctx.fillStyle = isInk ? "#EBC87D" : "#9E2A2B";
   ctx.font = `700 26px ${fontSans}`;
   ctx.fillText("建联 · 紫微天机", 36, 52);
 

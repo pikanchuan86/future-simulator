@@ -14,8 +14,8 @@ type Props = {
   horoscope: HoroscopeSnapshot | null;
   activeLayer: HoroscopeLayer;
   onChangeLayer: (layer: HoroscopeLayer) => void;
-  targetDate: string; // YYYY-MM-DD
-  targetHour: number; // 0-23
+  targetDate: string;
+  targetHour: number;
   onChangeDate: (date: string) => void;
   onChangeHour: (hour: number) => void;
   onSelectPalace: (index: number) => void;
@@ -62,7 +62,6 @@ export function HoroscopeBar({
   const birthYear = Number(chart.solarDate.split("-")[0]) || 1990;
   const [curYear, curMonth] = targetDate.split("-").map(Number);
 
-  // 按大限起运年龄升序排列 12 个大限，方便一键跳转任意十年大限
   const decadals = [...chart.palaces]
     .filter((p) => p.decadal.range[1] > 0)
     .sort((a, b) => a.decadal.range[0] - b.decadal.range[0])
@@ -79,15 +78,21 @@ export function HoroscopeBar({
 
   return (
     <div
-      className={`rounded-2xl border p-3 sm:p-3.5 space-y-2.5 ${
+      className={`rounded-2xl border p-3 sm:p-4 space-y-3 ${
         isInk
-          ? "border-[#2a303d] bg-[#151820] text-slate-100"
-          : "border-[#dfd5c3] bg-[#fffdf9] text-stone-800"
+          ? "border-[#232938] bg-[#11141C] text-slate-100"
+          : "border-[#E2D9C8] bg-[#FCF9F3] text-[#2C2520]"
       }`}
     >
-      {/* 第一行：六层运限切换 + 日期快调 */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 flex-wrap" role="tablist" aria-label="运限层级">
+      {/* 顶行：六层运限分段器 + 日期精调 */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          className={`inline-flex items-center rounded-xl p-0.5 border ${
+            isInk ? "border-white/[0.08] bg-[#0B0D12]" : "border-[#E4DBC8] bg-[#F3EDE2]"
+          }`}
+          role="tablist"
+          aria-label="运限层级"
+        >
           {LAYERS.map((l) => {
             const active = activeLayer === l.id;
             return (
@@ -102,14 +107,14 @@ export function HoroscopeBar({
                     onSelectPalace(horoscope[l.id].index);
                   }
                 }}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                className={`rounded-[9px] px-2.5 sm:px-3 py-1 font-serif-cn text-xs transition cursor-pointer ${
                   active
                     ? isInk
-                      ? "bg-amber-400 text-slate-950 font-semibold"
-                      : "bg-[#8b2635] text-white font-semibold shadow-xs"
+                      ? "bg-[#EBC87D] text-[#0B0D12] font-bold shadow-xs"
+                      : "bg-[#9E2A2B] text-[#FCF9F3] font-bold shadow-xs"
                     : isInk
-                      ? "bg-white/5 text-slate-300 hover:bg-white/10"
-                      : "bg-stone-100 text-stone-700 hover:bg-stone-200/80"
+                      ? "text-slate-400 hover:text-slate-200"
+                      : "text-[#6D6357] hover:text-[#2C2520]"
                 }`}
               >
                 {l.label}
@@ -118,26 +123,32 @@ export function HoroscopeBar({
           })}
         </div>
 
-        {/* 日期与时辰控制 */}
+        {/* 日期与时辰微调 */}
         <div className="flex items-center gap-1.5 flex-wrap text-xs">
           <button
             type="button"
             title="前一年"
             onClick={() => onChangeDate(shiftDate(targetDate, -1))}
-            className={`rounded-lg border p-1 cursor-pointer ${
-              isInk ? "border-white/10 hover:bg-white/10" : "border-stone-300 hover:bg-stone-100"
+            className={`rounded-lg border p-1.5 cursor-pointer transition ${
+              isInk
+                ? "border-white/10 text-slate-300 hover:bg-white/[0.06]"
+                : "border-[#DFD5C2] text-[#6D6357] hover:bg-[#F3EDE2]"
             }`}
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
 
-          <label className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs border-stone-300 dark:border-white/10">
-            <Calendar className="w-3.5 h-3.5 opacity-60" />
+          <label
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
+              isInk ? "border-white/10 bg-[#0B0D12]" : "border-[#DFD5C2] bg-[#FFFDF8]"
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5 opacity-55" />
             <input
               type="date"
               value={targetDate}
               onChange={(e) => e.target.value && onChangeDate(e.target.value)}
-              className="bg-transparent font-mono text-xs outline-none w-[112px]"
+              className="bg-transparent font-mono tabular-nums text-xs outline-none w-[112px]"
             />
           </label>
 
@@ -145,8 +156,10 @@ export function HoroscopeBar({
             type="button"
             title="后一年"
             onClick={() => onChangeDate(shiftDate(targetDate, 1))}
-            className={`rounded-lg border p-1 cursor-pointer ${
-              isInk ? "border-white/10 hover:bg-white/10" : "border-stone-300 hover:bg-stone-100"
+            className={`rounded-lg border p-1.5 cursor-pointer transition ${
+              isInk
+                ? "border-white/10 text-slate-300 hover:bg-white/[0.06]"
+                : "border-[#DFD5C2] text-[#6D6357] hover:bg-[#F3EDE2]"
             }`}
           >
             <ChevronRight className="w-3.5 h-3.5" />
@@ -157,8 +170,8 @@ export function HoroscopeBar({
               aria-label="流时小时"
               value={targetHour}
               onChange={(e) => onChangeHour(Number(e.target.value))}
-              className={`rounded-lg border px-1.5 py-1 text-xs bg-transparent ${
-                isInk ? "border-white/15" : "border-stone-300"
+              className={`rounded-lg border px-2 py-1 text-xs font-mono bg-transparent ${
+                isInk ? "border-white/15" : "border-[#DFD5C2]"
               }`}
             >
               {Array.from({ length: 24 }, (_, h) => (
@@ -175,10 +188,10 @@ export function HoroscopeBar({
               onChangeDate(todayIso());
               onChangeHour(new Date().getHours());
             }}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer transition ${
               isInk
-                ? "border-white/10 text-slate-300 hover:bg-white/10"
-                : "border-stone-300 text-stone-600 hover:bg-stone-100"
+                ? "border-white/10 text-slate-300 hover:bg-white/[0.06]"
+                : "border-[#DFD5C2] text-[#6D6357] hover:bg-[#F3EDE2]"
             }`}
           >
             <RotateCcw className="w-3 h-3" />
@@ -187,11 +200,11 @@ export function HoroscopeBar({
         </div>
       </div>
 
-      {/* 第二行：大限十年一键跳槽 + 流月 1-12 快速切换 */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-          <span className={`text-[10.5px] shrink-0 mr-1 ${isInk ? "text-slate-400" : "text-stone-500"}`}>
-            大限：
+      {/* 大限十年横向标尺 + 流月切槽 */}
+      <div className="space-y-2">
+        <div className="zw-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <span className={`font-serif-cn text-[11px] shrink-0 mr-0.5 ${isInk ? "text-slate-500" : "text-[#8C8275]"}`}>
+            大限
           </span>
           {decadals.map((p) => {
             const isCurrent = horoscope?.decadal.index === p.index;
@@ -200,26 +213,26 @@ export function HoroscopeBar({
                 key={p.index}
                 type="button"
                 onClick={() => jumpToDecadal(p.decadal.range[0], p.index)}
-                className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-mono transition cursor-pointer ${
+                className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-mono tabular-nums transition cursor-pointer ${
                   isCurrent
                     ? isInk
-                      ? "border-amber-400/70 bg-amber-400/15 text-amber-300 font-semibold"
-                      : "border-amber-600 bg-amber-50 text-amber-900 font-semibold"
+                      ? "border-[#EBC87D]/60 bg-[#EBC87D]/15 text-[#EBC87D] font-bold"
+                      : "border-[#9E2A2B]/50 bg-[#9E2A2B]/[0.08] text-[#9E2A2B] font-bold"
                     : isInk
-                      ? "border-white/10 text-slate-300 hover:bg-white/10"
-                      : "border-stone-200 text-stone-600 hover:bg-stone-100"
+                      ? "border-white/[0.08] text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]"
+                      : "border-[#E6DEC9] bg-[#FFFDF8] text-[#6D6357] hover:border-[#CBBFA8]"
                 }`}
               >
-                {p.decadal.range[0]}-{p.decadal.range[1]}岁 · {p.name}
+                {p.decadal.range[0]}-{p.decadal.range[1]}岁 · <span className="font-serif-cn">{p.name}</span>
               </button>
             );
           })}
         </div>
 
         {(activeLayer === "monthly" || activeLayer === "yearly" || activeLayer === "daily") && (
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-            <span className={`text-[10.5px] shrink-0 mr-1 ${isInk ? "text-slate-400" : "text-stone-500"}`}>
-              {curYear}年流月：
+          <div className="zw-no-scrollbar flex items-center gap-1 overflow-x-auto pb-0.5">
+            <span className={`font-serif-cn text-[11px] shrink-0 mr-0.5 ${isInk ? "text-slate-500" : "text-[#8C8275]"}`}>
+              {curYear}流月
             </span>
             {Array.from({ length: 12 }, (_, idx) => {
               const m = idx + 1;
@@ -232,14 +245,14 @@ export function HoroscopeBar({
                     onChangeDate(`${curYear}-${pad2(m)}-15`);
                     onChangeLayer("monthly");
                   }}
-                  className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-mono transition cursor-pointer ${
+                  className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-mono tabular-nums transition cursor-pointer ${
                     isCur
                       ? isInk
-                        ? "bg-teal-400/20 text-teal-300 font-semibold"
-                        : "bg-teal-600 text-white font-semibold"
+                        ? "bg-[#52B788]/20 text-[#74C69D] font-bold ring-1 ring-[#52B788]/40"
+                        : "bg-[#2D6A4F] text-[#FCF9F3] font-bold"
                       : isInk
-                        ? "bg-white/5 text-slate-300 hover:bg-white/10"
-                        : "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                        ? "bg-white/[0.04] text-slate-400 hover:text-slate-200"
+                        : "bg-[#F3EDE2] text-[#6D6357] hover:bg-[#E9E0D0]"
                   }`}
                 >
                   {m}月
@@ -250,30 +263,24 @@ export function HoroscopeBar({
         )}
       </div>
 
-      {/* 第三行：当前运限四化摘要 */}
+      {/* 当前运限四化矿物色条 */}
       {activeSlice && (
         <div
-          className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2.5 py-1.5 text-[11px] ${
-            isInk ? "bg-white/[0.04] text-slate-300" : "bg-[#f7f2e8] text-stone-700"
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11.5px] ${
+            isInk
+              ? "border-white/[0.08] bg-[#0D1017] text-slate-300"
+              : "border-[#E6DEC9] bg-[#F6F0E4] text-[#4A4239]"
           }`}
         >
-          <span className="font-semibold">
+          <span className="font-serif-cn font-bold">
             {activeSlice.label}命宫：{activeSlice.heavenlyStem}
             {activeSlice.earthlyBranch}（叠{chart.palaces[activeSlice.index]?.name}）
           </span>
-          <span className="inline-flex items-center gap-1.5 flex-wrap">
-            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-              禄·{activeSlice.mutagen[0]}
-            </span>
-            <span className="text-red-600 dark:text-red-400 font-semibold">
-              权·{activeSlice.mutagen[1]}
-            </span>
-            <span className="text-blue-600 dark:text-blue-400 font-semibold">
-              科·{activeSlice.mutagen[2]}
-            </span>
-            <span className="text-purple-600 dark:text-purple-400 font-semibold">
-              忌·{activeSlice.mutagen[3]}
-            </span>
+          <span className="inline-flex items-center gap-2.5 flex-wrap font-serif-cn font-semibold">
+            <span className={isInk ? "text-[#52B788]" : "text-[#2D6A4F]"}>禄·{activeSlice.mutagen[0]}</span>
+            <span className={isInk ? "text-[#E06D7E]" : "text-[#A4243B]"}>权·{activeSlice.mutagen[1]}</span>
+            <span className={isInk ? "text-[#6CA6CD]" : "text-[#26547C]"}>科·{activeSlice.mutagen[2]}</span>
+            <span className={isInk ? "text-[#C084D8]" : "text-[#6B3A7A]"}>忌·{activeSlice.mutagen[3]}</span>
           </span>
         </div>
       )}

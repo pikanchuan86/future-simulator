@@ -396,37 +396,41 @@ export function ZiweiAiPanel({
   };
 
   const cardCls = isInk
-    ? "border-[#2a303d] bg-[#151820] text-slate-100"
-    : "border-[#dfd5c3] bg-[#fffdf9] text-stone-800";
+    ? "border-[#232938] bg-[#11141C] text-slate-100"
+    : "border-[#E2D9C8] bg-[#FCF9F3] text-[#2C2520]";
 
   return (
-    <div className={`flex flex-col rounded-2xl border overflow-hidden h-full ${cardCls}`}>
+    <div className={`flex flex-col rounded-[18px] border overflow-hidden h-full shadow-xs ${cardCls}`}>
       {/* 顶部三页签 */}
       <div
-        className={`flex items-center justify-between border-b px-3 py-2.5 ${
-          isInk ? "border-white/10" : "border-stone-200"
+        className={`flex items-center justify-between border-b px-3.5 py-2.5 ${
+          isInk ? "border-[#232938]" : "border-[#E6DEC9]"
         }`}
       >
-        <div className="flex items-center gap-1">
+        <div
+          className={`inline-flex items-center rounded-xl p-0.5 border ${
+            isInk ? "border-white/[0.08] bg-[#0B0D12]" : "border-[#E4DBC8] bg-[#F3EDE2]"
+          }`}
+        >
           {(
             [
               ["ai", "AI 断盘"],
               ["palace", "本宫详析"],
-              ["verify", `应验复盘 (${profileNotes.length})`],
+              ["verify", `复盘 (${profileNotes.length})`],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
+              className={`rounded-[9px] px-2.5 py-1 font-serif-cn text-xs cursor-pointer transition ${
                 tab === id
                   ? isInk
-                    ? "bg-amber-400 text-slate-950 font-semibold"
-                    : "bg-[#8b2635] text-white font-semibold"
+                    ? "bg-[#EBC87D] text-[#0B0D12] font-bold"
+                    : "bg-[#9E2A2B] text-[#FCF9F3] font-bold"
                   : isInk
-                    ? "text-slate-300 hover:bg-white/10"
-                    : "text-stone-600 hover:bg-stone-100"
+                    ? "text-slate-400 hover:text-slate-200"
+                    : "text-[#6D6357] hover:text-[#2C2520]"
               }`}
             >
               {label}
@@ -435,7 +439,11 @@ export function ZiweiAiPanel({
         </div>
 
         {tab === "ai" && (
-          <div className="flex items-center rounded-lg border border-stone-300/70 dark:border-white/15 p-0.5 text-[11px]">
+          <div
+            className={`flex items-center rounded-lg border p-0.5 text-[11px] ${
+              isInk ? "border-white/10 bg-[#0B0D12]" : "border-[#DFD5C2] bg-[#FFFDF8]"
+            }`}
+          >
             {(
               [
                 ["plain", "白话"],
@@ -449,9 +457,9 @@ export function ZiweiAiPanel({
                 className={`rounded-md px-2 py-0.5 cursor-pointer transition ${
                   style === s
                     ? isInk
-                      ? "bg-white/15 text-amber-300 font-semibold"
-                      : "bg-stone-800 text-white font-semibold"
-                    : "opacity-65 hover:opacity-100"
+                      ? "bg-white/15 text-[#EBC87D] font-semibold"
+                      : "bg-[#2C2520] text-[#FCF9F3] font-semibold"
+                    : "opacity-60 hover:opacity-100"
                 }`}
               >
                 {label}
@@ -465,19 +473,19 @@ export function ZiweiAiPanel({
       <div
         className={`flex items-center justify-between gap-2 px-3.5 py-2 text-[11.5px] border-b ${
           isInk
-            ? "border-white/10 bg-white/[0.03] text-slate-300"
-            : "border-stone-200/80 bg-[#f7f2e8] text-stone-700"
+            ? "border-[#232938] bg-[#0D1017] text-slate-300"
+            : "border-[#E6DEC9] bg-[#F5EFE3] text-[#5C5349]"
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
-          <Compass className="w-3.5 h-3.5 shrink-0 opacity-75" />
-          <span className="truncate">
-            当前锁定：<strong>{palace.name}</strong>[{palace.heavenlyStem}
+          <Compass className={`w-3.5 h-3.5 shrink-0 ${isInk ? "text-[#EBC87D]" : "text-[#9E2A2B]"}`} />
+          <span className="truncate font-serif-cn">
+            锁定 <strong className={isInk ? "text-slate-100" : "text-[#2C2520]"}>{palace.name}</strong>[{palace.heavenlyStem}
             {palace.earthlyBranch}]
             {activeSlice ? ` · ${activeSlice.label}叠${activeSlice.palaceNames[palace.index]}` : ""}
           </span>
         </div>
-        <span className="text-[10px] opacity-70 shrink-0">本机 Qwen4 · 盘面锁定</span>
+        <span className="text-[10px] opacity-65 shrink-0">盘面锁定 · 零编星</span>
       </div>
 
       {/* 主体内容区 */}
@@ -837,7 +845,7 @@ export function ZiweiAiPanel({
             void askAi(question);
           }}
           className={`flex items-center gap-2 border-t p-2.5 ${
-            isInk ? "border-white/10 bg-[#12161e]" : "border-stone-200 bg-[#faf6ee]"
+            isInk ? "border-[#232938] bg-[#0D1017]" : "border-[#E6DEC9] bg-[#F5EFE3]"
           }`}
         >
           <input
@@ -847,15 +855,15 @@ export function ZiweiAiPanel({
             placeholder={`围绕「${palace.name}」自由提问，例如：下半年适合跳槽吗？`}
             className={`flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${
               isInk
-                ? "border-white/15 bg-[#0f1117] text-slate-100 placeholder:text-slate-500"
-                : "border-stone-300 bg-white text-stone-900 placeholder:text-stone-400"
+                ? "border-white/12 bg-[#11141C] text-slate-100 placeholder:text-slate-500"
+                : "border-[#DFD5C2] bg-[#FFFDF8] text-[#2C2520] placeholder:text-[#9A8F80]"
             }`}
           />
           {loading ? (
             <button
               type="button"
               onClick={stopReading}
-              className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-xl bg-[#A4243B] px-3 py-2 text-xs font-semibold text-[#FCF9F3] cursor-pointer"
             >
               <Square className="w-3.5 h-3.5" />
               停止
@@ -864,8 +872,8 @@ export function ZiweiAiPanel({
             <button
               type="submit"
               disabled={!question.trim()}
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40 ${
-                isInk ? "bg-amber-400 text-slate-950" : "bg-[#8b2635] text-white"
+              className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-2 font-serif-cn text-xs font-bold cursor-pointer disabled:opacity-40 transition ${
+                isInk ? "bg-[#EBC87D] text-[#0B0D12]" : "bg-[#9E2A2B] text-[#FCF9F3]"
               }`}
             >
               <Send className="w-3.5 h-3.5" />
