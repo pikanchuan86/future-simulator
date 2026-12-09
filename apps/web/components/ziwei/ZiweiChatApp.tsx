@@ -1,8 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -34,6 +32,7 @@ import {
 } from "@/lib/ziwei";
 import { AstrolabeGrid } from "./AstrolabeGrid";
 import { HoroscopeBar } from "./HoroscopeBar";
+import { MasterMarkdown } from "./MasterMarkdown";
 import { MobilePalaceReader } from "./MobilePalaceReader";
 
 type ChatTurn = {
@@ -691,14 +690,14 @@ export function ZiweiChatApp() {
         ) : (
           /* 纯净对话流 */
           <main className="flex flex-1 flex-col min-h-0">
-            <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
-              <div className="mx-auto max-w-[680px] space-y-7">
-                {messages.map((m) => {
+            <div className="flex-1 overflow-y-auto px-4 pt-5 pb-10 sm:px-6 sm:py-8">
+              <div className="mx-auto max-w-[660px] space-y-6">
+                {messages.map((m, idx) => {
                   if (m.role === "user") {
                     return (
-                      <div key={m.id} className="flex justify-end">
+                      <div key={m.id} className={`flex justify-end ${idx > 0 ? "pt-2" : ""}`}>
                         <div
-                          className={`max-w-[84%] rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed ${
+                          className={`max-w-[85%] rounded-2xl rounded-tr-md px-4 py-2.5 text-[15px] leading-[1.65] ${
                             isInk ? "bg-[#1C2230] text-slate-100" : "bg-[#EFEBE2] text-[#2C2520]"
                           }`}
                         >
@@ -709,45 +708,55 @@ export function ZiweiChatApp() {
                   }
 
                   return (
-                    <div key={m.id} className="space-y-2.5">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-lg font-serif-cn text-[12px] font-bold ${
-                            isInk ? "bg-[#EBC87D]/20 text-[#EBC87D]" : "bg-[#9E2A2B]/12 text-[#9E2A2B]"
-                          }`}
-                        >
-                          微
-                        </span>
-                        <span className="font-serif-cn text-[13px] font-semibold opacity-75">
-                          紫微先生
-                        </span>
-                      </div>
+                    <article
+                      key={m.id}
+                      className={`space-y-3 pb-5 border-b last:border-b-0 ${
+                        isInk ? "border-white/[0.06]" : "border-[#ECE6DA]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`inline-flex h-6 w-6 items-center justify-center rounded-lg font-serif-cn text-[12px] font-bold ${
+                              isInk ? "bg-[#EBC87D]/20 text-[#EBC87D]" : "bg-[#9E2A2B]/12 text-[#9E2A2B]"
+                            }`}
+                          >
+                            微
+                          </span>
+                          <span className="font-serif-cn text-[13.5px] font-semibold opacity-80">
+                            紫微先生
+                          </span>
+                        </div>
 
-                      {/* 只有真正识别出生辰并起盘后，才轻声露出一行可点原盘 */}
-                      {m.castSummary && activeChartBundle && (
-                        <div
-                          className={`inline-flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-[12px] ${
-                            isInk
-                              ? "border-white/10 bg-[#151923] text-slate-300"
-                              : "border-[#E6E0D4] bg-[#F5F1E9] text-[#5D5348]"
-                          }`}
-                        >
-                          <span>已起盘 · {m.castSummary}</span>
+                        {m.castSummary && activeChartBundle && (
                           <button
                             type="button"
                             onClick={() => setChartModalOpen(true)}
-                            className={`inline-flex items-center gap-0.5 font-medium cursor-pointer underline underline-offset-2 ${
-                              isInk ? "text-[#EBC87D]" : "text-[#9E2A2B]"
+                            className={`inline-flex items-center gap-0.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium cursor-pointer transition ${
+                              isInk
+                                ? "border-[#EBC87D]/30 bg-[#EBC87D]/10 text-[#EBC87D]"
+                                : "border-[#9E2A2B]/25 bg-[#9E2A2B]/[0.06] text-[#9E2A2B]"
                             }`}
                           >
                             看原盘
                             <ArrowUpRight className="w-3 h-3" />
                           </button>
+                        )}
+                      </div>
+
+                      {/* 只有真正识别出生辰并起盘后，静默记录一行盘面摘要 */}
+                      {m.castSummary && activeChartBundle && (
+                        <div
+                          className={`text-[12px] leading-snug ${
+                            isInk ? "text-slate-400" : "text-[#8A7F72]"
+                          }`}
+                        >
+                          已起盘 · {m.castSummary}
                         </div>
                       )}
 
                       {m.statusText && !m.content && (
-                        <div className="text-[13px] opacity-55 animate-pulse pl-8">{m.statusText}</div>
+                        <div className="text-[13.5px] opacity-55 animate-pulse py-1">{m.statusText}</div>
                       )}
 
                       {m.error && (
@@ -756,18 +765,10 @@ export function ZiweiChatApp() {
                         </div>
                       )}
 
-                      {m.content && (
-                        <div
-                          className={`prose prose-sm sm:prose-[15.5px] max-w-none leading-[1.85] ${
-                            isInk ? "prose-invert" : "prose-stone"
-                          }`}
-                        >
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-                        </div>
-                      )}
+                      {m.content && <MasterMarkdown content={m.content} isInk={isInk} />}
 
                       {m.content && !loading && (
-                        <div className="flex items-center gap-3 pt-0.5 text-[11.5px] opacity-55">
+                        <div className="flex items-center gap-4 pt-1 text-[12px] opacity-55">
                           <button
                             type="button"
                             onClick={() => void copyAnswer(m.id, m.content)}
@@ -792,7 +793,7 @@ export function ZiweiChatApp() {
                           )}
                         </div>
                       )}
-                    </div>
+                    </article>
                   );
                 })}
                 <div ref={scrollEndRef} />

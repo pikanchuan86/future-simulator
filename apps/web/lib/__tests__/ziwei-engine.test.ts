@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { normalizeChineseMarkdown } from "../ziwei/markdown-format";
 import {
   birthHintToInput,
   buildMasterSystemContext,
@@ -262,4 +264,24 @@ test("parseBirthFromText extracts solar/lunar dates, hours, shichen, and gender 
   const withChartPrompt = buildMasterSystemContext(chart, null);
   assert.match(withChartPrompt, /已起好确定性原盘/);
   assert.match(withChartPrompt, /成都/);
+});
+
+test("normalizeChineseMarkdown fixes CJK punctuation bold boundaries without leaking raw asterisks", () => {
+  const cases = [
+    "正走在**34-43岁的大限（戊申运）**上。",
+    "这是**“逢机主变”**的象。",
+    "你走的是**（戊申运）**这一步。",
+  ];
+  for (const raw of cases) {
+    const fixed = normalizeChineseMarkdown(raw);
+    const tree = fromMarkdown(fixed);
+    const first = tree.children[0];
+    assert.equal(first?.type, "paragraph");
+    const strongs = first.children.filter((n) => n.type === "strong");
+    assert.equal(strongs.length, 1, `expected strong node for: ${raw}`);
+  }
+
+  // 代码块内保持原样
+  const fenced = "```\n正走在**（不变）**上\n```";
+  assert.equal(normalizeChineseMarkdown(fenced), fenced);
 });
