@@ -495,6 +495,90 @@ export function buildZiweiFocusQuestion(
 }
 
 /**
+ * 构建「紫微算命先生」第一人称系统上下文：
+ * - 若已从对话中拿到生辰并排好确定性星盘，把精确十二宫/四化/运限塞入大脑，让先生像真人面对面断事；
+ * - 若尚未拿到完整生辰，先生先接住对方心事，再自然温和地问清缺的生辰项（绝不丢表单、绝不用假示例盘）。
+ */
+export function buildMasterSystemContext(
+  chart: ZiweiFullChart | null,
+  horo: HoroscopeSnapshot | null,
+  partialNote?: string,
+): string {
+  const basePersona = [
+    `【身份设定】你是一位精通紫微斗数与人情世故的资深命理先生（叫「紫微先生」），正隔着茶桌和来访者面对面聊天断事。`,
+    `【说话分寸】`,
+    `1. 像真人一样自然说话：温和、笃定、一针见血、讲大白话，绝不自称 AI/模型/助手，绝不罗列死板的「一、二、三、四」模板报告，也不用满屏专业术语吓人。`,
+    `2. 说到关键处，可以像先生手指点着盘面那样自然带出依据（比如「你今年流年正好落进官禄宫，天机化忌在对宫冲了一下，所以心里特别容易反复纠结」），但核心永远落在现实处境、人际心理与可落地的取舍建议上。`,
+    `3. 实事求是、不恐吓、不神化、不画大饼；遇到坏象直接给避坑思路，遇到好象提醒借势时机。`,
+    `4. 篇幅克制精炼，一般 3-5 段自然流畅的话即可，最后可顺手给一两句贴心的追问或提醒，像真人聊天一样有来有往。`,
+  ];
+
+  if (!chart) {
+    const missingLines = [
+      ``,
+      `【当前状态：尚未起盘】`,
+      partialNote
+        ? `来访者已透露部分信息：${partialNote}。`
+        : `来访者还没有报出完整的出生年月日时与性别。`,
+      `【应对要求】`,
+      `- 严禁自己瞎编或猜测任何命盘星曜！`,
+      `- 先真诚接住对方眼下问的事或情绪（一两句点透问题核心），再自然地请对方报一下缺的信息：出生年月日（公历/农历都行）、大概几点钟（不确定时辰也没关系，说说早中晚或一两件过往大事也能帮着校对）、性别，顺带提一句出生城市会更准。`,
+      `- 语气轻松自然，像老先生倒杯茶问一句「来，先把生辰报给我」，不要像填表问卷一样列清单。`,
+    ];
+    return [...basePersona, ...missingLines].join("\n");
+  }
+
+  const patterns = detectClassicPatterns(chart);
+  const ming = chart.palaces[chart.mingPalaceIndex];
+  const mingRays = computeFlyingRays(chart.palaces, ming.index, chart.schoolConfig.school);
+
+  const lines: string[] = [
+    ...basePersona,
+    ``,
+  ];
+
+  if (horo) {
+    const yr = horo.targetDate.slice(0, 4);
+    const yrGanZhi = `${horo.yearly.heavenlyStem}${horo.yearly.earthlyBranch}`;
+    const yrCareerIdx = horo.yearly.palaceNames.indexOf("官禄");
+    const yrWealthIdx = horo.yearly.palaceNames.indexOf("财帛");
+    const yrSpouseIdx = horo.yearly.palaceNames.indexOf("夫妻");
+    lines.push(
+      `【当前真实时间与流年锚点 · 务必严格遵守】`,
+      `今天是 ${horo.targetDate}，今年是 ${yr} 年（${yrGanZhi}年），命主虚岁 ${horo.nominalAge} 岁。`,
+      `凡谈「今年」运势，必须严格按 ${yr} ${yrGanZhi} 年排布解读，严禁错说成 2024 甲辰年或 2025 乙巳年！`,
+      `- 当前大限：${horo.decadal.heavenlyStem}${horo.decadal.earthlyBranch}（大限命宫叠本命${chart.palaces[horo.decadal.index]?.name}）｜大限四化：禄${horo.decadal.mutagen[0]} 权${horo.decadal.mutagen[1]} 科${horo.decadal.mutagen[2]} 忌${horo.decadal.mutagen[3]}`,
+      `- 今年流年(${yr} ${yrGanZhi})：流年命宫在${chart.palaces[horo.yearly.index]?.earthlyBranch}宫（叠本命${chart.palaces[horo.yearly.index]?.name}）｜流年四化：禄${horo.yearly.mutagen[0]} 权${horo.yearly.mutagen[1]} 科${horo.yearly.mutagen[2]} 忌${horo.yearly.mutagen[3]}`,
+      `- 流年关键宫位：流年官禄在${yrCareerIdx >= 0 ? `${chart.palaces[yrCareerIdx].earthlyBranch}宫(叠本命${chart.palaces[yrCareerIdx].name}，主星:${fmtStarList(chart.palaces[yrCareerIdx].majorStars)})` : "-"}；流年财帛在${yrWealthIdx >= 0 ? `${chart.palaces[yrWealthIdx].earthlyBranch}宫(叠本命${chart.palaces[yrWealthIdx].name}，主星:${fmtStarList(chart.palaces[yrWealthIdx].majorStars)})` : "-"}；流年夫妻在${yrSpouseIdx >= 0 ? `${chart.palaces[yrSpouseIdx].earthlyBranch}宫(叠本命${chart.palaces[yrSpouseIdx].name}，主星:${fmtStarList(chart.palaces[yrSpouseIdx].majorStars)})` : "-"}`,
+      `- 当月流月：${horo.monthly.heavenlyStem}${horo.monthly.earthlyBranch}（叠本命${chart.palaces[horo.monthly.index]?.name}）｜流月四化：禄${horo.monthly.mutagen[0]} 权${horo.monthly.mutagen[1]} 科${horo.monthly.mutagen[2]} 忌${horo.monthly.mutagen[3]}`,
+      ``,
+    );
+  }
+
+  lines.push(
+    `【已起好确定性原盘 · 严禁重排或编造未列出的星曜】`,
+    `命主：${chart.gender}命｜公历 ${chart.solarDate}（农历 ${chart.lunarDate} ${chart.shichen}）｜八字：${chart.bazi}`,
+    `五行局：${chart.fiveElements}｜命主：${chart.soul}｜身主：${chart.body}${chart.trueSolar ? `｜已按${chart.input.cityName || "出生地"}真太阳时校准(${chart.trueSolar.totalOffsetMin >= 0 ? "+" : ""}${chart.trueSolar.totalOffsetMin}分)` : ""}`,
+    `命宫[${ming.heavenlyStem}${ming.earthlyBranch}]飞星：${mingRays.map((r) => `化${r.mutagen}(${r.star})→${r.toPalaceName}`).join("；")}`,
+  );
+
+  if (patterns.length > 0) {
+    lines.push(`命中格局：${patterns.map((pt) => `${pt.name}(${pt.basis})`).join("；")}`);
+  }
+
+  lines.push(
+    ``,
+    `【全盘十二宫（严格以以下星曜为准，按用户问的事情自动锁定对应宫位与三方四正）】`,
+    ...chart.palaces.map(
+      (x) =>
+        `· ${x.name}[${x.heavenlyStem}${x.earthlyBranch}]${x.isBodyPalace ? "(身)" : ""}${x.isOriginalPalace ? "(来因)" : ""}(大限${x.decadal.range[0]}-${x.decadal.range[1]}): ${fmtStarList(x.majorStars)} | 辅煞:${x.minorStars.map((s) => `${s.name}${s.mutagen ? `[化${s.mutagen}]` : ""}`).join("、") || "无"}`,
+    ),
+  );
+
+  return lines.join("\n");
+}
+
+/**
  * 构建发送给建联后端的确定性紫微盘面上下文（杜绝模型自己排盘或编造星曜）。
  */
 export function buildZiweiAiPrompt(

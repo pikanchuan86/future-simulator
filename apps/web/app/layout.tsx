@@ -34,26 +34,26 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://jianlian.site"),
   title: {
-    default: "紫微天机",
-    template: "%s · 紫微天机",
+    default: "紫微先生",
+    template: "%s · 紫微先生",
   },
   description:
-    "紫微天机：把命盘变成可验证的人生推演。离线精准排盘、真太阳时与飞星四化，对话式 AI 深度断事、按需交互活盘与应验复盘。",
+    "紫微先生：坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，像老先生面对面讲透现实取舍。",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "紫微天机 · 对话式紫微斗数推演",
-    description: "把命盘变成可验证的人生推演。离线精准排盘、真太阳时与飞星四化，对话式深度断事与应验复盘。",
+    title: "紫微先生",
+    description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，讲透现实取舍。",
     url: "https://jianlian.site",
-    siteName: "紫微天机",
+    siteName: "紫微先生",
     locale: "zh_CN",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "紫微天机 · 对话式紫微斗数推演",
-    description: "把命盘变成可验证的人生推演。离线精准排盘、真太阳时与飞星四化，对话式深度断事与应验复盘。",
+    title: "紫微先生",
+    description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，讲透现实取舍。",
   },
 };
 

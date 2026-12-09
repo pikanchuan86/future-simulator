@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  birthHintToInput,
+  buildMasterSystemContext,
   buildRectificationAiPrompt,
   buildSynastryAiPrompt,
   buildZiweiAiPrompt,
@@ -9,6 +11,7 @@ import {
   computeFullZiwei,
   computeSynastry,
   equationOfTimeMinutes,
+  extractBirthFromConversation,
   findCity,
   PALACE_GRID_POS,
   parseBirthFromText,
@@ -213,11 +216,50 @@ test("synastry computes bidirectional cross-chart flying stars and palace overla
 
 test("parseBirthFromText extracts solar/lunar dates, hours, shichen, and gender safely", () => {
   const a = parseBirthFromText("我是1992年3月22日下午3点半出生的女命，今年适合换工作吗？");
-  assert.deepEqual(a, { date: "1992-03-22", hour: 15, minute: 30, gender: "女", calendar: "solar" });
+  assert.deepEqual(a, {
+    date: "1992-03-22",
+    hour: 15,
+    minute: 30,
+    gender: "女",
+    calendar: "solar",
+    hasTime: true,
+    hasGender: true,
+  });
 
   const b = parseBirthFromText("农历1990-6-26 午时 男 看看财运");
-  assert.deepEqual(b, { date: "1990-06-26", hour: 12, minute: 0, gender: "男", calendar: "lunar" });
+  assert.deepEqual(b, {
+    date: "1990-06-26",
+    hour: 12,
+    minute: 0,
+    gender: "男",
+    calendar: "lunar",
+    hasTime: true,
+    hasGender: true,
+  });
 
   // 普通年份讨论不应误判
   assert.equal(parseBirthFromText("2026年AI行业会怎么发展？"), null);
+
+  // 多轮逐步补齐生辰与城市（自动开启真太阳时）
+  const split = extractBirthFromConversation([
+    "最近工作很纠结，1992年3月22日生的，女生",
+    "大概早上8点半，成都出生",
+  ]);
+  assert.ok(split.complete);
+  assert.equal(split.complete.date, "1992-03-22");
+  assert.equal(split.complete.hour, 8);
+  assert.equal(split.complete.minute, 30);
+  assert.equal(split.complete.gender, "女");
+  assert.equal(split.complete.cityName, "成都");
+  assert.equal(birthHintToInput(split.complete).useTrueSolarTime, true);
+
+  // 未起盘与已起盘的大师提示词
+  const noChartPrompt = buildMasterSystemContext(null, null, "已提供日期 1992-03-22");
+  assert.match(noChartPrompt, /紫微先生/);
+  assert.match(noChartPrompt, /严禁自己瞎编/);
+
+  const chart = computeFullZiwei(birthHintToInput(split.complete));
+  const withChartPrompt = buildMasterSystemContext(chart, null);
+  assert.match(withChartPrompt, /已起好确定性原盘/);
+  assert.match(withChartPrompt, /成都/);
 });

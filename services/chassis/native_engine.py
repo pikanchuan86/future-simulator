@@ -93,10 +93,14 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
 
     custom_system = str(body.get("system") or "").strip()
     persona_text = promptkit.load_persona(str(body.get("persona") or ""))
+    today = datetime.date.today().isoformat()
     if custom_system and "紫微" in custom_system:
-        sys_prompt = promptkit._IDENTITY_RULE + "\n\n" + custom_system
+        sys_prompt = (
+            f"【当前真实日期】今天是 {today}（今年是 {today[:4]} 年）。严禁把今年说成过去的年份。\n"
+            "【技术隐私边界】不要披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。\n\n"
+            + custom_system
+        )
     else:
-        today = datetime.date.today().isoformat()
         parts = [
             f"(今天是 {today}。)",
             promptkit._IDENTITY_RULE,
