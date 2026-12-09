@@ -14,7 +14,9 @@ import {
   computeSynastry,
   equationOfTimeMinutes,
   extractBirthFromConversation,
+  extractVerdictQuote,
   findCity,
+  getYearGanzhiLabel,
   PALACE_GRID_POS,
   parseBirthFromText,
   runRectification,
@@ -284,4 +286,40 @@ test("normalizeChineseMarkdown fixes CJK punctuation bold boundaries without lea
   // 代码块内保持原样
   const fenced = "```\n正走在**（不变）**上\n```";
   assert.equal(normalizeChineseMarkdown(fenced), fenced);
+});
+
+test("parseBirthFromText handles Chinese numerals, 8-digit dates, partner synastry, and borrowed stars", () => {
+  const cn = parseBirthFromText("九二年五月二十号下午三点半 女生");
+  assert.ok(cn);
+  assert.equal(cn.date, "1992-05-20");
+  assert.equal(cn.hour, 15);
+  assert.equal(cn.minute, 30);
+  assert.equal(cn.gender, "女");
+
+  const compact = parseBirthFromText("19950520 早上八点 女 上海");
+  assert.ok(compact);
+  assert.equal(compact.date, "1995-05-20");
+  assert.equal(compact.hour, 8);
+  assert.equal(compact.cityName, "上海");
+
+  // 对话中提到对象生辰时，不覆盖本人命盘，自动识别为合盘对象
+  const syn = extractBirthFromConversation([
+    "1992年3月22日早8点女，今年换工作顺不顺？",
+    "我对象是1994年11月5日晚上9点男，帮我们合盘看看合不合适",
+  ]);
+  assert.equal(syn.complete?.date, "1992-03-22");
+  assert.equal(syn.partner?.date, "1994-11-05");
+  assert.equal(syn.partner?.hour, 21);
+  assert.equal(syn.partner?.gender, "男");
+
+  // 空宫实借对宫星曜必须确定性写入系统提示词（1992-03-22 08:00 女的午宫借子宫天同太阴）
+  const chart = computeFullZiwei(birthHintToInput(syn.complete!));
+  const horo = computeFullHoroscope(birthHintToInput(syn.complete!), "2026-12-10", 12);
+  const sys = buildMasterSystemContext(chart, horo);
+  assert.match(sys, /空宫（实借对宫子宫\[父母\]：天同\(旺\)、太阴\(庙\)）/);
+  assert.equal(getYearGanzhiLabel("2026-12-10"), "2026 丙午年");
+
+  // 签文断语提取
+  const quote = extractVerdictQuote("你好。\n\n> 今年换工作能动，但时机比结果更关键。\n\n### 细节\n正文");
+  assert.equal(quote, "今年换工作能动，但时机比结果更关键。");
 });

@@ -5,5 +5,7 @@ export * from "./storage";
 export * from "./rectify";
 export * from "./synastry";
 export * from "./export-image";
+export * from "./export-verdict";
+export * from "./markdown-format";
 export * from "./patterns";
 export * from "./parse-birth";

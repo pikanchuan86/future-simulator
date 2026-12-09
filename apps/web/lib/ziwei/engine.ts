@@ -495,24 +495,51 @@ export function buildZiweiFocusQuestion(
 }
 
 /**
+ * 格式化宫位主星；遇到空宫时确定性显式写出「实借对宫 XX 宫：主星」，
+ * 杜绝大模型自行心算对宫地支而张冠李戴。
+ */
+function fmtPalaceStarsWithBorrow(chart: ZiweiFullChart, palaceIdx: number): string {
+  const p = chart.palaces[palaceIdx];
+  if (!p) return "无";
+  if (p.majorStars.length > 0) return fmtStarList(p.majorStars);
+  const oppIdx = surroundedIndices(palaceIdx).opposite;
+  const opp = chart.palaces[oppIdx];
+  if (!opp || opp.majorStars.length === 0) return "空宫";
+  return `空宫（实借对宫${opp.earthlyBranch}宫[${opp.name}]：${fmtStarList(opp.majorStars)}）`;
+}
+
+/**
+ * 计算任意公历日期的干支纪年标签（如「2026 丙午年」），用于欢迎页静雅题款。
+ */
+export function getYearGanzhiLabel(isoDate: string): string {
+  const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+  const BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+  const year = Number(isoDate.slice(0, 4)) || 2026;
+  const stem = STEMS[((year - 4) % 10 + 10) % 10];
+  const branch = BRANCHES[((year - 4) % 12 + 12) % 12];
+  return `${year} ${stem}${branch}年`;
+}
+
+/**
  * 构建「紫微算命先生」第一人称系统上下文：
- * - 若已从对话中拿到生辰并排好确定性星盘，把精确十二宫/四化/运限塞入大脑，让先生像真人面对面断事；
+ * - 若已从对话中拿到生辰并排好确定性星盘，把精确十二宫（含空宫确定性借星）、四化、运限与可选合盘塞入大脑；
  * - 若尚未拿到完整生辰，先生先接住对方心事，再自然温和地问清缺的生辰项（绝不丢表单、绝不用假示例盘）。
  */
 export function buildMasterSystemContext(
   chart: ZiweiFullChart | null,
   horo: HoroscopeSnapshot | null,
   partialNote?: string,
+  partnerContext?: string,
 ): string {
   const basePersona = [
     `【身份设定】你是一位精通紫微斗数与人情世故的资深命理先生（叫「紫微先生」），正隔着茶桌和来访者面对面聊天断事。`,
     `【说话分寸与手机阅读排版】`,
     `1. 像真人面对面说话：温和、笃定、一针见血、讲大白话，绝不自称 AI/模型/助手，也不用满屏晦涩术语吓人。`,
-    `2. 说到关键处自然带出盘面依据（比如「你今年流年落进午宫，对宫借机梁过来，心思自然容易动」），落脚点永远在现实处境、人际心理与具体取舍上。`,
+    `2. 说到关键处自然带出盘面依据（必须严格照下方确定性星曜与借星来说，严禁自己心算或猜测对宫星曜），落脚点永远在现实处境、人际心理与具体取舍上。`,
     `3. 实事求是、不恐吓、不神化、不画大饼；遇到坏象给避坑思路，遇到好象提醒借势时机。`,
     `4. 来访者多在手机上阅读，请保持极干净的排版节奏：`,
     `   - 断事时先用一行引用（> 一句话直接点明核心结论），让人一眼看清答案；`,
-    `   - 再分 2 到 3 个简短小节（用 ### 简短小标题，如「### 先看大势」「### 今年流年」「### 给你的实在建议」），每段控制在 2-4 句话，段落清爽不粘连；`,
+    `   - 再分 2 到 3 个简短小节（用 ### 简短小标题，如「### 先看底色」「### 今年流年」「### 实在建议」），每段控制在 2-4 句话，段落清爽不粘连；`,
     `   - 少用零碎的无序列表和多层嵌套，更不要画复杂表格；加粗只标 2-3 个关键词，不要把带括号的整段话都包进加粗符号里；`,
     `   - 全文精炼在 350-550 字左右，末尾顺口留一句贴心追问，像茶桌前聊天一样有来有往。`,
   ];
@@ -551,9 +578,9 @@ export function buildMasterSystemContext(
       `【当前真实时间与流年锚点 · 务必严格遵守】`,
       `今天是 ${horo.targetDate}，今年是 ${yr} 年（${yrGanZhi}年），命主虚岁 ${horo.nominalAge} 岁。`,
       `凡谈「今年」运势，必须严格按 ${yr} ${yrGanZhi} 年排布解读，严禁错说成 2024 甲辰年或 2025 乙巳年！`,
-      `- 当前大限：${horo.decadal.heavenlyStem}${horo.decadal.earthlyBranch}（大限命宫叠本命${chart.palaces[horo.decadal.index]?.name}）｜大限四化：禄${horo.decadal.mutagen[0]} 权${horo.decadal.mutagen[1]} 科${horo.decadal.mutagen[2]} 忌${horo.decadal.mutagen[3]}`,
-      `- 今年流年(${yr} ${yrGanZhi})：流年命宫在${chart.palaces[horo.yearly.index]?.earthlyBranch}宫（叠本命${chart.palaces[horo.yearly.index]?.name}）｜流年四化：禄${horo.yearly.mutagen[0]} 权${horo.yearly.mutagen[1]} 科${horo.yearly.mutagen[2]} 忌${horo.yearly.mutagen[3]}`,
-      `- 流年关键宫位：流年官禄在${yrCareerIdx >= 0 ? `${chart.palaces[yrCareerIdx].earthlyBranch}宫(叠本命${chart.palaces[yrCareerIdx].name}，主星:${fmtStarList(chart.palaces[yrCareerIdx].majorStars)})` : "-"}；流年财帛在${yrWealthIdx >= 0 ? `${chart.palaces[yrWealthIdx].earthlyBranch}宫(叠本命${chart.palaces[yrWealthIdx].name}，主星:${fmtStarList(chart.palaces[yrWealthIdx].majorStars)})` : "-"}；流年夫妻在${yrSpouseIdx >= 0 ? `${chart.palaces[yrSpouseIdx].earthlyBranch}宫(叠本命${chart.palaces[yrSpouseIdx].name}，主星:${fmtStarList(chart.palaces[yrSpouseIdx].majorStars)})` : "-"}`,
+      `- 当前大限：${horo.decadal.heavenlyStem}${horo.decadal.earthlyBranch}（大限命宫在${chart.palaces[horo.decadal.index]?.earthlyBranch}宫，叠本命${chart.palaces[horo.decadal.index]?.name}，主星：${fmtPalaceStarsWithBorrow(chart, horo.decadal.index)}）｜大限四化：禄${horo.decadal.mutagen[0]} 权${horo.decadal.mutagen[1]} 科${horo.decadal.mutagen[2]} 忌${horo.decadal.mutagen[3]}`,
+      `- 今年流年(${yr} ${yrGanZhi})：流年命宫在${chart.palaces[horo.yearly.index]?.earthlyBranch}宫（叠本命${chart.palaces[horo.yearly.index]?.name}，主星：${fmtPalaceStarsWithBorrow(chart, horo.yearly.index)}）｜流年四化：禄${horo.yearly.mutagen[0]} 权${horo.yearly.mutagen[1]} 科${horo.yearly.mutagen[2]} 忌${horo.yearly.mutagen[3]}`,
+      `- 流年关键宫位：流年官禄在${yrCareerIdx >= 0 ? `${chart.palaces[yrCareerIdx].earthlyBranch}宫(叠本命${chart.palaces[yrCareerIdx].name}，${fmtPalaceStarsWithBorrow(chart, yrCareerIdx)})` : "-"}；流年财帛在${yrWealthIdx >= 0 ? `${chart.palaces[yrWealthIdx].earthlyBranch}宫(叠本命${chart.palaces[yrWealthIdx].name}，${fmtPalaceStarsWithBorrow(chart, yrWealthIdx)})` : "-"}；流年夫妻在${yrSpouseIdx >= 0 ? `${chart.palaces[yrSpouseIdx].earthlyBranch}宫(叠本命${chart.palaces[yrSpouseIdx].name}，${fmtPalaceStarsWithBorrow(chart, yrSpouseIdx)})` : "-"}`,
       `- 当月流月：${horo.monthly.heavenlyStem}${horo.monthly.earthlyBranch}（叠本命${chart.palaces[horo.monthly.index]?.name}）｜流月四化：禄${horo.monthly.mutagen[0]} 权${horo.monthly.mutagen[1]} 科${horo.monthly.mutagen[2]} 忌${horo.monthly.mutagen[3]}`,
       ``,
     );
@@ -572,12 +599,16 @@ export function buildMasterSystemContext(
 
   lines.push(
     ``,
-    `【全盘十二宫（严格以以下星曜为准，按用户问的事情自动锁定对应宫位与三方四正）】`,
+    `【全盘十二宫（严格以以下星曜与实借对宫为准，绝不自行心算对宫）】`,
     ...chart.palaces.map(
       (x) =>
-        `· ${x.name}[${x.heavenlyStem}${x.earthlyBranch}]${x.isBodyPalace ? "(身)" : ""}${x.isOriginalPalace ? "(来因)" : ""}(大限${x.decadal.range[0]}-${x.decadal.range[1]}): ${fmtStarList(x.majorStars)} | 辅煞:${x.minorStars.map((s) => `${s.name}${s.mutagen ? `[化${s.mutagen}]` : ""}`).join("、") || "无"}`,
+        `· ${x.name}[${x.heavenlyStem}${x.earthlyBranch}]${x.isBodyPalace ? "(身)" : ""}${x.isOriginalPalace ? "(来因)" : ""}(大限${x.decadal.range[0]}-${x.decadal.range[1]}): ${fmtPalaceStarsWithBorrow(chart, x.index)} | 辅煞:${x.minorStars.map((s) => `${s.name}${s.mutagen ? `[化${s.mutagen}]` : ""}`).join("、") || "无"}`,
     ),
   );
+
+  if (partnerContext) {
+    lines.push(``, `【双方合盘参考数据（已自动完成双盘计算，请自然融入对话断事）】`, partnerContext);
+  }
 
   return lines.join("\n");
 }
