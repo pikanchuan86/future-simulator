@@ -10,7 +10,9 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
+import settings
 from harness_loop import run_harness_loop
+from native_engine import run_native_loop
 from providers import ProviderError
 from runlog import append_event_log, recent_events, recent_runs
 from settings import (
@@ -51,18 +53,40 @@ def legacy_to_v2(body: dict) -> dict:
 
 @app.get("/health")
 async def health():
+    engine = settings.ENGINE
+    if engine == "native-omlx":
+        model_info: dict = {"ok": False, "base": settings.DIRECT_LLM_BASE, "model": settings.DIRECT_LLM_MODEL}
+        try:
+            headers = {"Authorization": f"Bearer {settings.DIRECT_LLM_KEY}"} if settings.DIRECT_LLM_KEY else {}
+            response = await MODEL_CLIENT.get(settings.DIRECT_LLM_BASE + "/models", headers=headers, timeout=3.0)
+            model_info["ok"] = response.status_code == 200
+            model_info["status"] = response.status_code
+        except Exception as exc:
+            model_info["error"] = str(exc)[:160]
+        ok = model_info.get("ok") is True
+        return JSONResponse({
+            "ok": ok,
+            "protocol": "runs-v2",
+            "engine": engine,
+            "modelReady": ok,
+            "model": settings.DIRECT_LLM_MODEL,
+            "upstream": model_info,
+            "loopProviders": sorted(LOOP_PROVIDERS),
+            "maxSeconds": MAX_SECONDS,
+        }, status_code=200 if ok else 503)
+
     harness = {"ok": False, "url": HARNESS_URL}
-    if ENGINE == "deepseek-harness":
+    if engine == "deepseek-harness":
         try:
             response = await MODEL_CLIENT.get(HARNESS_URL + "/health", timeout=3.0)
             harness = response.json()
         except Exception as exc:
             harness = {"ok": False, "url": HARNESS_URL, "error": str(exc)[:160]}
-    ok = ENGINE != "deepseek-harness" or harness.get("ok") is True
+    ok = engine != "deepseek-harness" or harness.get("ok") is True
     return JSONResponse({
         "ok": ok,
         "protocol": "runs-v2",
-        "engine": ENGINE,
+        "engine": engine,
         "harness": harness,
         "loopProviders": sorted(LOOP_PROVIDERS),
         "maxSeconds": MAX_SECONDS,
@@ -129,7 +153,10 @@ async def run_ndjson(envelope: dict):
     async def worker():
         try:
             async with asyncio.timeout(MAX_SECONDS), RUN_SEMAPHORE:
-                await run_harness_loop(MODEL_CLIENT, envelope, emit)
+                if settings.ENGINE == "native-omlx" and settings.DIRECT_LLM_BASE:
+                    await run_native_loop(MODEL_CLIENT, envelope, emit)
+                else:
+                    await run_harness_loop(MODEL_CLIENT, envelope, emit)
         except (TimeoutError, asyncio.TimeoutError):
             await emit_safe({"type": "error", "text": PUBLIC_TIMEOUT_ERROR})
         except ProviderError as exc:

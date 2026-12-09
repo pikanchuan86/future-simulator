@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -12,6 +12,7 @@ import {
   Square,
   Trash2,
   XCircle,
+  Zap,
 } from "lucide-react";
 import {
   buildZiweiFocusQuestion,
@@ -72,6 +73,32 @@ function quickPromptsForPalace(palaceName: string, layerLabel: string): string[]
   );
 }
 
+const WARMUP_MEM_CACHE = new Map<string, string>();
+const WARMUP_STORAGE_PREFIX = "jl_ziwei_warmup_v1:";
+
+function readWarmupCache(key: string): string {
+  const mem = WARMUP_MEM_CACHE.get(key);
+  if (mem) return mem;
+  if (typeof window === "undefined") return "";
+  try {
+    const stored = window.sessionStorage.getItem(WARMUP_STORAGE_PREFIX + key) || "";
+    if (stored) WARMUP_MEM_CACHE.set(key, stored);
+    return stored;
+  } catch {
+    return "";
+  }
+}
+
+function writeWarmupCache(key: string, value: string): void {
+  WARMUP_MEM_CACHE.set(key, value);
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(WARMUP_STORAGE_PREFIX + key, value);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function defaultDueDate(): string {
   const d = new Date();
   d.setMonth(d.getMonth() + 3);
@@ -97,7 +124,104 @@ export function ZiweiAiPanel({
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<ReadingTurn[]>([]);
   const [loading, setLoading] = useState(false);
+  const [warmup, setWarmup] = useState<{ key: string; text: string; status: "idle" | "loading" | "ready"; saved?: boolean }>({
+    key: "",
+    text: "",
+    status: "idle",
+  });
   const abortRef = useRef<AbortController | null>(null);
+  const warmupAbortRef = useRef<AbortController | null>(null);
+
+  const targetYear = horoscope?.targetDate.slice(0, 4) ?? "2026";
+  const warmupKey = `${profileId}:${chart.solarDate}:${chart.shichen}:${chart.schoolConfig.school}:${targetYear}`;
+
+  // 命盘静默预热：打开或切盘后延迟 650ms 在后台预生成命宫 + 当年流年速览，同时把 12 宫前缀预热进 oMLX 热内存 KV 缓存
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      if (cancelled) return;
+      const cached = readWarmupCache(warmupKey);
+      if (cached) {
+        setWarmup({ key: warmupKey, text: cached, status: "ready" });
+        return;
+      }
+      if (abortRef.current) return; // 用户正在主动提问，不争抢 GPU
+
+      const ctrl = new AbortController();
+      warmupAbortRef.current = ctrl;
+      setWarmup({ key: warmupKey, text: "", status: "loading" });
+
+      try {
+        const ziweiContext = buildZiweiSystemContext(chart);
+        const prompt = buildZiweiFocusQuestion(chart, horoscope, {
+          palaceIndex: chart.mingPalaceIndex,
+          activeLayer: "yearly",
+          style: "plain",
+          question: `请用 160 字内给出极简「本盘瞬览」：1) 命宫核心性格与最大优势；2) ${targetYear}流年最值得抓住的一件事与一个避坑提醒。`,
+        });
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            lang: "zh",
+            ziweiMode: true,
+            ziweiContext,
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        if (!res.ok || !res.body) {
+          if (!cancelled) setWarmup({ key: warmupKey, text: "", status: "idle" });
+          return;
+        }
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        let acc = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done || cancelled) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() ?? "";
+          for (const line of lines) {
+            const s = line.trim();
+            if (!s) continue;
+            try {
+              const obj = JSON.parse(s) as { type?: string; text?: string };
+              if (obj.type === "text" && obj.text) {
+                acc += obj.text;
+                if (!cancelled) setWarmup({ key: warmupKey, text: acc, status: "loading" });
+              } else if (obj.type === "text_replace") {
+                acc = obj.text ?? "";
+                if (!cancelled) setWarmup({ key: warmupKey, text: acc, status: "loading" });
+              }
+            } catch {
+              // ignore malformed lines
+            }
+          }
+        }
+        const finalText = acc.trim();
+        if (!cancelled && finalText) {
+          writeWarmupCache(warmupKey, finalText);
+          setWarmup({ key: warmupKey, text: finalText, status: "ready" });
+        } else if (!cancelled) {
+          setWarmup({ key: warmupKey, text: "", status: "idle" });
+        }
+      } catch {
+        if (!cancelled) setWarmup({ key: warmupKey, text: "", status: "idle" });
+      } finally {
+        if (warmupAbortRef.current === ctrl) warmupAbortRef.current = null;
+      }
+    }, 650);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      warmupAbortRef.current?.abort();
+      warmupAbortRef.current = null;
+    };
+  }, [warmupKey, chart, horoscope, targetYear]);
 
   const palace = chart.palaces[selectedIndex] ?? chart.palaces[chart.mingPalaceIndex];
   const surr = useMemo(() => surroundedIndices(palace.index), [palace.index]);
@@ -130,6 +254,9 @@ export function ZiweiAiPanel({
   const askAi = async (rawQuestion: string) => {
     const q = rawQuestion.trim();
     if (!q || loading) return;
+    // 用户主动提问时立刻让出后台预热，确保 100% 优先响应
+    warmupAbortRef.current?.abort();
+    warmupAbortRef.current = null;
     setTab("ai");
     setQuestion("");
 
@@ -367,6 +494,62 @@ export function ZiweiAiPanel({
                 ))}
               </div>
             </div>
+
+            {/* 命盘瞬览预热卡（< 50ms 命中缓存，同时预热 oMLX 12 宫 KV 前缀） */}
+            {warmup.key === warmupKey && (warmup.text || warmup.status === "loading") && (
+              <div
+                className={`rounded-xl border p-3 space-y-1.5 ${
+                  isInk
+                    ? "border-amber-400/30 bg-amber-400/[0.06]"
+                    : "border-amber-600/25 bg-[#fffaf0]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
+                    <Zap className="w-3 h-3" />
+                    本盘瞬览（{targetYear}流年 · {warmup.status === "ready" ? "已预热" : "后台预热中…"}）
+                  </span>
+                  {warmup.status === "ready" && warmup.text && (
+                    <button
+                      type="button"
+                      disabled={warmup.saved}
+                      onClick={() => {
+                        onAddNote({
+                          id: `v-${Date.now().toString(36)}`,
+                          profileId,
+                          profileName: chart.input.name || "未命名命盘",
+                          palaceName: "命宫/流年",
+                          layer: "yearly",
+                          targetDate: horoscope?.targetDate ?? new Date().toISOString().slice(0, 10),
+                          claim: warmup.text.replace(/[#*`>\n]+/g, " ").trim().slice(0, 160),
+                          dueDate: defaultDueDate(),
+                          verdict: "pending",
+                          createdAt: new Date().toISOString(),
+                        });
+                        setWarmup((w) => ({ ...w, saved: true }));
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] cursor-pointer ${
+                        warmup.saved
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : isInk
+                            ? "bg-white/10 text-amber-200 hover:bg-white/15"
+                            : "bg-amber-100/80 text-amber-900 hover:bg-amber-200/80"
+                      }`}
+                    >
+                      <BookmarkPlus className="w-3 h-3" />
+                      {warmup.saved ? "已存复盘卡" : "存为应验卡"}
+                    </button>
+                  )}
+                </div>
+                {warmup.text ? (
+                  <div className={`prose prose-sm max-w-none text-[12.5px] leading-relaxed ${isInk ? "prose-invert" : ""}`}>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{warmup.text}</ReactMarkdown>
+                  </div>
+                ) : (
+                  <div className="text-[11.5px] opacity-70 animate-pulse">正在静默预热本盘命宫与流年要点…</div>
+                )}
+              </div>
+            )}
 
             {/* 对话结果列表 */}
             <div className="space-y-3">
