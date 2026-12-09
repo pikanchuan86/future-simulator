@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  SAMPLE_PROFILE,
   buildZiweiFocusQuestion,
   buildZiweiSystemContext,
   computeFlyingRays,
@@ -75,6 +76,9 @@ function quickPromptsForPalace(palaceName: string, layerLabel: string): string[]
 
 const WARMUP_MEM_CACHE = new Map<string, string>();
 const WARMUP_STORAGE_PREFIX = "jl_ziwei_warmup_v1:";
+const SAMPLE_STATIC_WARMUP =
+  "**命宫底色（空宫借日月格）**：命宫无主星借对宫太阳（化禄）与太阴（化科），外显灵活、善交际又心思细腻，外出或外部舞台比守原地更易出彩；同宫见火星陀罗，宜防开局急、收尾拖。\n\n" +
+  "**流年提示**：流年机会与压力并存，合作与资源类事项先谈清权责再推进。点击上方「新建排盘」输入你的生辰后，将自动用本机 AI 预热你的专属命盘速览。";
 
 function readWarmupCache(key: string): string {
   const mem = WARMUP_MEM_CACHE.get(key);
@@ -135,11 +139,21 @@ export function ZiweiAiPanel({
   const targetYear = horoscope?.targetDate.slice(0, 4) ?? "2026";
   const warmupKey = `${profileId}:${chart.solarDate}:${chart.shichen}:${chart.schoolConfig.school}:${targetYear}`;
 
-  // 命盘静默预热：打开或切盘后延迟 650ms 在后台预生成命宫 + 当年流年速览，同时把 12 宫前缀预热进 oMLX 热内存 KV 缓存
+  // 命盘静默预热：默认示例盘直接用静态速览（0 GPU 消耗，防引流高峰打满队列）；
+  // 用户新建或修改为自己的真实命盘后，延迟 650ms 在后台用本机 AI 预热速览与 oMLX 热内存 KV 缓存。
   useEffect(() => {
     let cancelled = false;
+    const isUnmodifiedSample =
+      profileId === SAMPLE_PROFILE.id &&
+      chart.solarDate === "1990-8-16" &&
+      chart.shichen === "午时";
+
     const timer = window.setTimeout(async () => {
       if (cancelled) return;
+      if (isUnmodifiedSample) {
+        setWarmup({ key: warmupKey, text: SAMPLE_STATIC_WARMUP, status: "ready" });
+        return;
+      }
       const cached = readWarmupCache(warmupKey);
       if (cached) {
         setWarmup({ key: warmupKey, text: cached, status: "ready" });
@@ -221,7 +235,7 @@ export function ZiweiAiPanel({
       warmupAbortRef.current?.abort();
       warmupAbortRef.current = null;
     };
-  }, [warmupKey, chart, horoscope, targetYear]);
+  }, [warmupKey, profileId, chart, horoscope, targetYear]);
 
   const palace = chart.palaces[selectedIndex] ?? chart.palaces[chart.mingPalaceIndex];
   const surr = useMemo(() => surroundedIndices(palace.index), [palace.index]);
