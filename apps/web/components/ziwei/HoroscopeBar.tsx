@@ -78,7 +78,7 @@ export function HoroscopeBar({
 
   return (
     <div
-      className={`rounded-2xl border p-3 sm:p-4 space-y-3 ${
+      className={`w-full min-w-0 max-w-full overflow-hidden rounded-2xl border p-2.5 sm:p-4 space-y-2.5 sm:space-y-3 ${
         isInk
           ? "border-[#232938] bg-[#11141C] text-slate-100"
           : "border-[#E2D9C8] bg-[#FCF9F3] text-[#2C2520]"

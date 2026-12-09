@@ -328,14 +328,16 @@ html:has(.theme-light) { background: #f7f9fc; color-scheme: light; }
     radial-gradient(ellipse at 82% 100%, rgba(56, 118, 168, 0.09), transparent 55%);
 }
 
-.zw-seal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-serif-cn);
-  font-weight: 700;
-  line-height: 1;
-  border-radius: 3px;
+@layer components {
+  .zw-seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-serif-cn);
+    font-weight: 700;
+    line-height: 1;
+    border-radius: 3px;
+  }
 }
 
 .zw-no-scrollbar::-webkit-scrollbar {
