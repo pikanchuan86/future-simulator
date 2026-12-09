@@ -115,7 +115,11 @@ def build_run_prompt(body, research=None):
         else:
             lines.append("尚无检索材料，先调用一次搜索，再写结论；失败就说明未核实。")
     else:
-        lines.append("【本次意图】普通问答。直接回答，先结论后理由。不做选股，不排盘。")
+        custom_system = str(body.get("system") or "").strip()
+        if custom_system and "紫微" in custom_system:
+            lines.append(custom_system)
+        else:
+            lines.append("【本次意图】普通问答。直接回答，先结论后理由。不做选股；无系统确定性命盘数据时不自行排盘。")
     for message in messages[-30:]:
         if not isinstance(message, dict):
             continue

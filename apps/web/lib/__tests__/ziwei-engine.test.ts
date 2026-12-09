@@ -1,0 +1,211 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildRectificationAiPrompt,
+  buildSynastryAiPrompt,
+  buildZiweiAiPrompt,
+  computeFlyingRays,
+  computeFullHoroscope,
+  computeFullZiwei,
+  computeSynastry,
+  equationOfTimeMinutes,
+  findCity,
+  PALACE_GRID_POS,
+  runRectification,
+  surroundedIndices,
+  toTrueSolarTime,
+  type ZiweiProfileInput,
+} from "../ziwei/index";
+
+test("true solar time handles longitude offset, EoT, and midnight date rollovers", () => {
+  const cd = findCity("成都");
+  assert.ok(cd);
+  // 成都 104.0665°E 相对东八区 120°E 约偏西 63.7 分钟；00:15 应回退到前一天晚子时（23:xx）
+  const prev = toTrueSolarTime("2026-06-15", 0, 15, cd.longitude, cd.tzOffset);
+  assert.equal(prev.dayShift, -1);
+  assert.equal(prev.solarDate, "2026-06-14");
+  assert.equal(prev.hour, 23);
+
+  const hrb = findCity("哈尔滨");
+  assert.ok(hrb);
+  // 哈尔滨 126.5349°E 相对 120°E 约偏东 26.1 分钟；23:45 应跨到次日早子时（00:xx）
+  const next = toTrueSolarTime("2026-06-15", 23, 45, hrb.longitude, hrb.tzOffset);
+  assert.equal(next.dayShift, 1);
+  assert.equal(next.solarDate, "2026-06-16");
+  assert.equal(next.hour, 0);
+
+  // 均时差范围在全年 [-15, +17] 分钟内
+  for (let m = 1; m <= 12; m++) {
+    const eot = equationOfTimeMinutes(2026, m, 15);
+    assert.ok(eot > -16 && eot < 18, `unexpected EoT ${eot} for month ${m}`);
+  }
+});
+
+test("computeFullZiwei produces deterministic 12 palaces, school differences, and valid 4x4 grid", () => {
+  const baseInput: ZiweiProfileInput = {
+    name: "测试盘",
+    calendar: "solar",
+    date: "1990-08-16",
+    hour: 12,
+    minute: 0,
+    gender: "男",
+    useTrueSolarTime: false,
+    schoolConfig: { school: "default" },
+  };
+  const defChart = computeFullZiwei(baseInput);
+  assert.equal(defChart.palaces.length, 12);
+  assert.equal(defChart.bazi, "庚午 癸未 癸丑 戊午");
+  assert.equal(defChart.fiveElements, "火六局");
+  assert.equal(defChart.palaces[defChart.mingPalaceIndex].name, "命宫");
+  assert.equal(defChart.palaces[defChart.bodyPalaceIndex].isBodyPalace, true);
+
+  // 所有 12 宫都映射到唯一 4x4 外圈坐标（无中心 2x2 重叠）
+  const coords = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    const pos = PALACE_GRID_POS[i];
+    assert.ok(pos);
+    assert.ok(!(pos.row >= 1 && pos.row <= 2 && pos.col >= 1 && pos.col <= 2));
+    coords.add(`${pos.row},${pos.col}`);
+  }
+  assert.equal(coords.size, 12);
+
+  // 切到中州派与北派飞星，庚年四化科/忌必须按流派同步变化
+  const zhongzhou = computeFullZiwei({
+    ...baseInput,
+    schoolConfig: { school: "zhongzhou" },
+  });
+  const feixing = computeFullZiwei({
+    ...baseInput,
+    schoolConfig: { school: "feixing" },
+  });
+
+  // 1990 庚年：全书 阳武阴同；中州 阳武府同；北派 阳武同阴
+  const findMutagenStar = (chart: typeof defChart, m: string) => {
+    for (const p of chart.palaces) {
+      for (const s of [...p.majorStars, ...p.minorStars]) {
+        if (s.mutagen === m) return s.name;
+      }
+    }
+    return "";
+  };
+  assert.equal(findMutagenStar(defChart, "科"), "太阴");
+  assert.equal(findMutagenStar(defChart, "忌"), "天同");
+  assert.equal(findMutagenStar(zhongzhou, "科"), "天府");
+  assert.equal(findMutagenStar(feixing, "科"), "天同");
+  assert.equal(findMutagenStar(feixing, "忌"), "太阴");
+});
+
+test("flying rays, surrounded palaces, 5-layer horoscope, and lunar input work cleanly", () => {
+  const input: ZiweiProfileInput = {
+    name: "飞星测试",
+    calendar: "lunar",
+    date: "1990-06-26",
+    isLeapMonth: false,
+    hour: 12,
+    minute: 0,
+    gender: "男",
+    useTrueSolarTime: false,
+    schoolConfig: { school: "default" },
+  };
+  const chart = computeFullZiwei(input);
+  assert.equal(chart.solarDate, "1990-8-16");
+
+  const surr = surroundedIndices(chart.mingPalaceIndex);
+  assert.equal(surr.opposite, (chart.mingPalaceIndex + 6) % 12);
+  assert.equal(surr.career, (chart.mingPalaceIndex + 4) % 12);
+  assert.equal(surr.wealth, (chart.mingPalaceIndex + 8) % 12);
+
+  const rays = computeFlyingRays(chart.palaces, chart.mingPalaceIndex, "default");
+  assert.equal(rays.length, 4);
+  assert.deepEqual(
+    rays.map((r) => r.mutagen),
+    ["禄", "权", "科", "忌"],
+  );
+
+  const horo = computeFullHoroscope(input, "2026-12-09", 14);
+  assert.equal(horo.decadal.palaceNames.length, 12);
+  assert.equal(horo.yearly.palaceNames.length, 12);
+  assert.equal(horo.monthly.palaceNames.length, 12);
+  assert.equal(horo.daily.palaceNames.length, 12);
+  assert.equal(horo.hourly.palaceNames.length, 12);
+  assert.equal(horo.yearly.mutagen.length, 4);
+
+  const prompt = buildZiweiAiPrompt(chart, horo, {
+    palaceIndex: chart.mingPalaceIndex,
+    activeLayer: "yearly",
+    style: "plain",
+    question: "今年事业和感情最该注意什么？",
+  });
+  assert.ok(prompt.includes("严禁重排或编造任何星曜"));
+  assert.ok(prompt.includes("宫干("));
+  assert.ok(prompt.includes("白话决策版"));
+  assert.ok(prompt.includes("今年事业和感情最该注意什么？"));
+});
+
+test("rectification scores all 13 shichen deterministically and builds AI review prompt", () => {
+  const base: ZiweiProfileInput = {
+    name: "校时测试",
+    calendar: "solar",
+    date: "1990-08-16",
+    hour: 12,
+    minute: 0,
+    gender: "男",
+    useTrueSolarTime: false,
+    schoolConfig: { school: "default" },
+  };
+  const events = [
+    { id: "e1", year: 2018, category: "career" as const, note: "换工作升职" },
+    { id: "e2", year: 2021, category: "love" as const, note: "确定重要关系" },
+    { id: "e3", year: 2024, category: "wealth" as const, note: "收入明显增长" },
+  ];
+  const ranked = runRectification(base, events);
+  assert.equal(ranked.length, 13);
+  // 应按 totalScore 降序排列
+  for (let i = 1; i < ranked.length; i++) {
+    assert.ok(ranked[i - 1].totalScore >= ranked[i].totalScore);
+  }
+  // 每个候选都应给出透明明细
+  assert.equal(ranked[0].hits.length, 3);
+  assert.ok(ranked[0].totalScore > 0);
+
+  const aiPrompt = buildRectificationAiPrompt(base, events, ranked.slice(0, 3));
+  assert.ok(aiPrompt.includes("过往大事定盘复核"));
+  assert.ok(aiPrompt.includes("换工作升职"));
+  assert.ok(aiPrompt.includes("候选 1"));
+});
+
+test("synastry computes bidirectional cross-chart flying stars and palace overlays", () => {
+  const chartA = computeFullZiwei({
+    name: "甲方",
+    calendar: "solar",
+    date: "1990-08-16",
+    hour: 12,
+    minute: 0,
+    gender: "男",
+    useTrueSolarTime: false,
+  });
+  const chartB = computeFullZiwei({
+    name: "乙方",
+    calendar: "solar",
+    date: "1992-03-22",
+    hour: 8,
+    minute: 30,
+    gender: "女",
+    useTrueSolarTime: false,
+  });
+
+  const report = computeSynastry(chartA, chartB, "couple");
+  assert.equal(report.overlays.length, 12);
+  // 伴侣合盘从命宫+夫妻宫各飞 4 颗四化 = 8 条飞星
+  assert.equal(report.aToB.length, 8);
+  assert.equal(report.bToA.length, 8);
+  assert.ok(report.aMingInB.length > 0);
+  assert.ok(report.bMingInA.length > 0);
+  assert.ok(report.summaryTags.length >= 4);
+
+  const prompt = buildSynastryAiPrompt(chartA, chartB, report);
+  assert.ok(prompt.includes("双盘合盘"));
+  assert.ok(prompt.includes("甲方"));
+  assert.ok(prompt.includes("乙方"));
+  assert.ok(prompt.includes("双向飞星四化入宫"));
+});

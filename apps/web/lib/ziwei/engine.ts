@@ -1,0 +1,503 @@
+// 确定性紫微斗数排盘核心引擎（基于 iztro 2.5.8 + 离线真太阳时 + 多流派四化 + 五层运限 + 飞星计算）。
+// 原则：一切排盘、四化、三方四正、飞星与叠盘 100% 离线确定性计算，LLM 只负责基于盘面事实深度断事。
+import { astro } from "iztro";
+import {
+  DEFAULT_SCHOOL_CONFIG,
+  MUTAGEN_ORDER,
+  SCHOOLS,
+  iztroMutagenConfig,
+  mutagenTableForSchool,
+  type HeavenlyStem,
+  type MutagenType,
+  type SchoolConfig,
+} from "./schools";
+import { toTrueSolarTime, type TrueSolarResult } from "./solar-time";
+import { detectClassicPatterns } from "./patterns";
+
+export type Gender = "男" | "女";
+export type CalendarType = "solar" | "lunar";
+export type HoroscopeLayer = "origin" | "decadal" | "yearly" | "monthly" | "daily" | "hourly";
+
+export type ZiweiProfileInput = {
+  id?: string;
+  name?: string;
+  tag?: string;
+  calendar: CalendarType;
+  date: string; // 公历或农历 YYYY-MM-DD
+  isLeapMonth?: boolean; // 农历闰月
+  hour: number; // 0-23
+  minute: number; // 0-59
+  gender: Gender;
+  useTrueSolarTime: boolean;
+  cityName?: string;
+  longitude?: number; // 东经为正
+  tzOffset?: number; // 默认 8
+  schoolConfig?: Partial<SchoolConfig>;
+};
+
+export type StarInfo = {
+  name: string;
+  type: string;
+  brightness: string;
+  mutagen: string; // 生年四化：禄/权/科/忌 或 ""
+};
+
+export type SelfMutagenItem = {
+  mutagen: MutagenType;
+  star: string;
+};
+
+export type PalaceDetail = {
+  index: number; // 0=寅 .. 11=丑
+  name: string; // 本命宫名
+  heavenlyStem: HeavenlyStem;
+  earthlyBranch: string;
+  isBodyPalace: boolean;
+  isOriginalPalace: boolean; // 来因宫
+  majorStars: StarInfo[];
+  minorStars: StarInfo[];
+  adjectiveStars: StarInfo[];
+  changsheng12: string;
+  boshi12: string;
+  jiangqian12: string;
+  suiqian12: string;
+  decadal: {
+    range: [number, number];
+    heavenlyStem: string;
+    earthlyBranch: string;
+  };
+  ages: number[];
+  // 本宫天干飞四化落本宫（离心自化）与落对宫（向心自化）
+  outwardSelfMutagens: SelfMutagenItem[];
+  inwardSelfMutagens: SelfMutagenItem[];
+};
+
+export type FlyingRay = {
+  fromIndex: number;
+  fromStem: HeavenlyStem;
+  toIndex: number;
+  toPalaceName: string;
+  star: string;
+  mutagen: MutagenType;
+  isOutwardSelf: boolean; // 离心自化（落本宫）
+  isInwardOpposite: boolean; // 向心自化（落对宫）
+};
+
+export type SurroundedIndices = {
+  target: number;
+  opposite: number; // 对宫 (index + 6) % 12
+  wealth: number; // 三合之一 (index + 8) % 12
+  career: number; // 三合之二 (index + 4) % 12
+};
+
+export type HoroscopeSlice = {
+  layer: Exclude<HoroscopeLayer, "origin">;
+  label: string;
+  index: number; // 该运限命宫所在宫位索引
+  heavenlyStem: HeavenlyStem;
+  earthlyBranch: string;
+  palaceNames: string[]; // 长度 12，对应 index 0..11 的叠宫名
+  mutagen: [string, string, string, string] | string[]; // [禄, 权, 科, 忌] 星名
+  starsByPalace: Array<Array<{ name: string; type: string }>>; // 长度 12 的流曜
+  nominalAge?: number;
+};
+
+export type HoroscopeSnapshot = {
+  targetDate: string; // YYYY-MM-DD
+  targetHour: number; // 0-23
+  lunarDate: string;
+  nominalAge: number;
+  decadal: HoroscopeSlice;
+  age: {
+    index: number;
+    nominalAge: number;
+    heavenlyStem: string;
+    earthlyBranch: string;
+    palaceNames: string[];
+  };
+  yearly: HoroscopeSlice;
+  monthly: HoroscopeSlice;
+  daily: HoroscopeSlice;
+  hourly: HoroscopeSlice;
+};
+
+export type ZiweiFullChart = {
+  input: ZiweiProfileInput;
+  schoolConfig: SchoolConfig;
+  trueSolar: TrueSolarResult | null;
+  solarDate: string;
+  lunarDate: string;
+  bazi: string;
+  shichen: string;
+  timeRange: string;
+  zodiac: string;
+  sign: string;
+  gender: Gender;
+  soul: string; // 命主
+  body: string; // 身主
+  fiveElements: string; // 五行局
+  mingPalaceIndex: number;
+  bodyPalaceIndex: number;
+  originalPalaceIndex: number; // 来因宫索引
+  palaces: PalaceDetail[];
+};
+
+const SHICHEN = [
+  "早子", "丑", "寅", "卯", "辰", "巳",
+  "午", "未", "申", "酉", "戌", "亥", "晚子",
+];
+
+// 24 时制小时 → iztro 时辰索引(0=早子 00:00-01:00 … 11=亥 … 12=晚子 23:00-24:00)
+export function hourToTimeIndex(hour: number): number {
+  const h = Math.max(0, Math.min(23, Math.floor(hour)));
+  if (h === 23) return 12;
+  return Math.floor((h + 1) / 2);
+}
+
+export function timeIndexLabel(i: number): string {
+  return (SHICHEN[i] ?? "未知") + "时";
+}
+
+export function surroundedIndices(index: number): SurroundedIndices {
+  const target = ((index % 12) + 12) % 12;
+  return {
+    target,
+    opposite: (target + 6) % 12,
+    career: (target + 4) % 12,
+    wealth: (target + 8) % 12,
+  };
+}
+
+/**
+ * 传统 4×4 排盘宫格坐标映射（行 0..3，列 0..3）。
+ * 顶行左到右：巳(3) 午(4) 未(5) 申(6)
+ * 右列上到下：申(6) 酉(7) 戌(8) 亥(9)
+ * 底行右到左：亥(9) 子(10) 丑(11) 寅(0)
+ * 左列下到上：寅(0) 卯(1) 辰(2) 巳(3)
+ */
+export const PALACE_GRID_POS: Record<number, { row: number; col: number }> = {
+  3: { row: 0, col: 0 }, // 巳
+  4: { row: 0, col: 1 }, // 午
+  5: { row: 0, col: 2 }, // 未
+  6: { row: 0, col: 3 }, // 申
+  2: { row: 1, col: 0 }, // 辰
+  7: { row: 1, col: 3 }, // 酉
+  1: { row: 2, col: 0 }, // 卯
+  8: { row: 2, col: 3 }, // 戌
+  0: { row: 3, col: 0 }, // 寅
+  11: { row: 3, col: 1 }, // 丑
+  10: { row: 3, col: 2 }, // 子
+  9: { row: 3, col: 3 }, // 亥
+};
+
+function applySchoolConfig(cfg: SchoolConfig): void {
+  const meta = SCHOOLS[cfg.school] ?? SCHOOLS.default;
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  astro.config({
+    algorithm: meta.iztroAlgorithm,
+    yearDivide: cfg.yearDivide,
+    horoscopeDivide: cfg.horoscopeDivide,
+    dayDivide: cfg.dayDivide,
+    ageDivide: cfg.ageDivide,
+    mutagens: iztroMutagenConfig(cfg.school) as any,
+  });
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+}
+
+function resolveAstrolabe(input: ZiweiProfileInput) {
+  const cfg: SchoolConfig = {
+    ...DEFAULT_SCHOOL_CONFIG,
+    ...(input.schoolConfig ?? {}),
+  };
+  applySchoolConfig(cfg);
+
+  let effectiveDate = input.date;
+  let effectiveHour = input.hour;
+  let trueSolar: TrueSolarResult | null = null;
+
+  if (input.calendar === "solar" && input.useTrueSolarTime && typeof input.longitude === "number") {
+    trueSolar = toTrueSolarTime(
+      input.date,
+      input.hour,
+      input.minute ?? 0,
+      input.longitude,
+      input.tzOffset ?? 8,
+    );
+    effectiveDate = trueSolar.solarDate;
+    effectiveHour = trueSolar.hour;
+  }
+
+  const ti = hourToTimeIndex(effectiveHour);
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const raw: any =
+    input.calendar === "lunar"
+      ? astro.byLunar(effectiveDate, ti, input.gender, Boolean(input.isLeapMonth), true, "zh-CN")
+      : astro.bySolar(effectiveDate, ti, input.gender, true, "zh-CN");
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+  return { raw, cfg, trueSolar, ti };
+}
+
+function findStarPalaceIndex(palaces: Pick<PalaceDetail, "index" | "majorStars" | "minorStars">[], starName: string): number {
+  for (const p of palaces) {
+    if (p.majorStars.some((s) => s.name === starName) || p.minorStars.some((s) => s.name === starName)) {
+      return p.index;
+    }
+  }
+  return -1;
+}
+
+/**
+ * 计算任意宫位（或任意天干）在当前命盘上的四化飞星落宫。
+ */
+export function computeFlyingRays(
+  palaces: PalaceDetail[],
+  fromIndex: number,
+  school: SchoolConfig["school"] = "default",
+  overrideStem?: HeavenlyStem,
+): FlyingRay[] {
+  const fromPalace = palaces[fromIndex];
+  if (!fromPalace) return [];
+  const stem = overrideStem ?? fromPalace.heavenlyStem;
+  const table = mutagenTableForSchool(school);
+  const stars = table[stem];
+  if (!stars) return [];
+
+  const oppositeIndex = (fromIndex + 6) % 12;
+  const rays: FlyingRay[] = [];
+  stars.forEach((star, i) => {
+    const toIndex = findStarPalaceIndex(palaces, star);
+    if (toIndex < 0) return;
+    rays.push({
+      fromIndex,
+      fromStem: stem,
+      toIndex,
+      toPalaceName: palaces[toIndex].name,
+      star,
+      mutagen: MUTAGEN_ORDER[i],
+      isOutwardSelf: toIndex === fromIndex,
+      isInwardOpposite: toIndex === oppositeIndex,
+    });
+  });
+  return rays;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function computeFullZiwei(input: ZiweiProfileInput): ZiweiFullChart {
+  const { raw, cfg, trueSolar, ti } = resolveAstrolabe(input);
+
+  const palaces: PalaceDetail[] = raw.palaces.map((p: any) => ({
+    index: p.index,
+    name: p.name,
+    heavenlyStem: p.heavenlyStem as HeavenlyStem,
+    earthlyBranch: p.earthlyBranch,
+    isBodyPalace: Boolean(p.isBodyPalace),
+    isOriginalPalace: Boolean(p.isOriginalPalace),
+    majorStars: (p.majorStars ?? []).map((s: any) => ({
+      name: s.name,
+      type: s.type ?? "major",
+      brightness: s.brightness ?? "",
+      mutagen: s.mutagen ?? "",
+    })),
+    minorStars: (p.minorStars ?? []).map((s: any) => ({
+      name: s.name,
+      type: s.type ?? "minor",
+      brightness: s.brightness ?? "",
+      mutagen: s.mutagen ?? "",
+    })),
+    adjectiveStars: (p.adjectiveStars ?? []).map((s: any) => ({
+      name: s.name,
+      type: s.type ?? "adjective",
+      brightness: s.brightness ?? "",
+      mutagen: "",
+    })),
+    changsheng12: p.changsheng12 ?? "",
+    boshi12: p.boshi12 ?? "",
+    jiangqian12: p.jiangqian12 ?? "",
+    suiqian12: p.suiqian12 ?? "",
+    decadal: {
+      range: [p.decadal?.range?.[0] ?? 0, p.decadal?.range?.[1] ?? 0],
+      heavenlyStem: p.decadal?.heavenlyStem ?? "",
+      earthlyBranch: p.decadal?.earthlyBranch ?? "",
+    },
+    ages: Array.isArray(p.ages) ? p.ages : [],
+    outwardSelfMutagens: [],
+    inwardSelfMutagens: [],
+  }));
+
+  // 为 12 宫全部预计算离心自化（落本宫）与向心自化（射入对宫）
+  for (const p of palaces) {
+    const rays = computeFlyingRays(palaces, p.index, cfg.school);
+    p.outwardSelfMutagens = rays
+      .filter((r) => r.isOutwardSelf)
+      .map((r) => ({ mutagen: r.mutagen, star: r.star }));
+    p.inwardSelfMutagens = rays
+      .filter((r) => r.isInwardOpposite)
+      .map((r) => ({ mutagen: r.mutagen, star: r.star }));
+  }
+
+  const mingPalaceIndex = palaces.findIndex((p) => p.name === "命宫");
+  const bodyPalaceIndex = palaces.findIndex((p) => p.isBodyPalace);
+  const originalPalaceIndex = palaces.findIndex((p) => p.isOriginalPalace);
+
+  return {
+    input,
+    schoolConfig: cfg,
+    trueSolar,
+    solarDate: raw.solarDate,
+    lunarDate: raw.lunarDate,
+    bazi: raw.chineseDate,
+    shichen: timeIndexLabel(ti),
+    timeRange: raw.timeRange ?? "",
+    zodiac: raw.zodiac ?? "",
+    sign: raw.sign ?? "",
+    gender: input.gender,
+    soul: raw.soul ?? "",
+    body: raw.body ?? "",
+    fiveElements: raw.fiveElementsClass ?? "",
+    mingPalaceIndex: mingPalaceIndex >= 0 ? mingPalaceIndex : 0,
+    bodyPalaceIndex: bodyPalaceIndex >= 0 ? bodyPalaceIndex : 0,
+    originalPalaceIndex: originalPalaceIndex >= 0 ? originalPalaceIndex : 0,
+    palaces,
+  };
+}
+
+function mapSlice(
+  layer: Exclude<HoroscopeLayer, "origin">,
+  label: string,
+  rawSlice: any,
+): HoroscopeSlice {
+  return {
+    layer,
+    label,
+    index: typeof rawSlice?.index === "number" ? rawSlice.index : 0,
+    heavenlyStem: (rawSlice?.heavenlyStem ?? "甲") as HeavenlyStem,
+    earthlyBranch: rawSlice?.earthlyBranch ?? "",
+    palaceNames: Array.isArray(rawSlice?.palaceNames) ? rawSlice.palaceNames : [],
+    mutagen: Array.isArray(rawSlice?.mutagen) ? rawSlice.mutagen : [],
+    starsByPalace: Array.isArray(rawSlice?.stars)
+      ? rawSlice.stars.map((arr: any[]) =>
+          (arr ?? []).map((s: any) => ({ name: s.name, type: s.type ?? "" })),
+        )
+      : Array.from({ length: 12 }, () => []),
+  };
+}
+
+export function computeFullHoroscope(
+  input: ZiweiProfileInput,
+  targetDate: string,
+  targetHour = 12,
+): HoroscopeSnapshot {
+  const { raw } = resolveAstrolabe(input);
+  const ti = hourToTimeIndex(targetHour);
+  const [y, m, d] = targetDate.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const h: any = raw.horoscope(dt, ti);
+
+  return {
+    targetDate,
+    targetHour,
+    lunarDate: h.lunarDate ?? "",
+    nominalAge: h.age?.nominalAge ?? 0,
+    decadal: mapSlice("decadal", "大限", h.decadal),
+    age: {
+      index: h.age?.index ?? 0,
+      nominalAge: h.age?.nominalAge ?? 0,
+      heavenlyStem: h.age?.heavenlyStem ?? "",
+      earthlyBranch: h.age?.earthlyBranch ?? "",
+      palaceNames: Array.isArray(h.age?.palaceNames) ? h.age.palaceNames : [],
+    },
+    yearly: mapSlice("yearly", "流年", h.yearly),
+    monthly: mapSlice("monthly", "流月", h.monthly),
+    daily: mapSlice("daily", "流日", h.daily),
+    hourly: mapSlice("hourly", "流时", h.hourly),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export type AiReadingStyle = "plain" | "pro";
+
+export type AiPromptFocus = {
+  palaceIndex: number;
+  activeLayer: HoroscopeLayer;
+  style: AiReadingStyle;
+  question: string;
+};
+
+function fmtStarList(stars: StarInfo[]): string {
+  if (!stars.length) return "无（借对宫）";
+  return stars
+    .map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ""}${s.mutagen ? `[生年化${s.mutagen}]` : ""}`)
+    .join("、");
+}
+
+/**
+ * 构建发送给建联后端的确定性紫微盘面上下文（杜绝模型自己排盘或编造星曜）。
+ */
+export function buildZiweiAiPrompt(
+  chart: ZiweiFullChart,
+  horo: HoroscopeSnapshot | null,
+  focus: AiPromptFocus,
+): string {
+  const p = chart.palaces[focus.palaceIndex] ?? chart.palaces[chart.mingPalaceIndex];
+  const surr = surroundedIndices(p.index);
+  const rays = computeFlyingRays(chart.palaces, p.index, chart.schoolConfig.school);
+  const schoolMeta = SCHOOLS[chart.schoolConfig.school] ?? SCHOOLS.default;
+
+  const activeSlice =
+    horo && focus.activeLayer !== "origin" ? horo[focus.activeLayer] : null;
+  const overlayName = activeSlice ? activeSlice.palaceNames[p.index] : "";
+
+  const lines: string[] = [
+    `【紫微斗数确定性盘面数据 · 严禁重排或编造任何星曜】`,
+    `命主信息：${chart.input.name ? `${chart.input.name} · ` : ""}${chart.gender}｜公历 ${chart.solarDate}（农历 ${chart.lunarDate} ${chart.shichen}）｜八字：${chart.bazi}`,
+    `流派规则：${schoolMeta.name}｜五行局：${chart.fiveElements}｜命主：${chart.soul}｜身主：${chart.body}${chart.trueSolar ? `｜已按${chart.input.cityName || "出生地"}真太阳时修正(${chart.trueSolar.totalOffsetMin >= 0 ? "+" : ""}${chart.trueSolar.totalOffsetMin}分)` : ""}`,
+    ``,
+    `【当前焦点宫位】`,
+    `本命「${p.name}」[${p.heavenlyStem}${p.earthlyBranch}]${p.isBodyPalace ? "(身宫)" : ""}${p.isOriginalPalace ? "(来因宫)" : ""}${overlayName ? ` ｜ 当前${activeSlice?.label}叠「${overlayName}」` : ""}`,
+    `- 本宫主星：${fmtStarList(p.majorStars)}`,
+    `- 本宫辅煞：${p.minorStars.map((s) => `${s.name}${s.mutagen ? `[化${s.mutagen}]` : ""}`).join("、") || "无"}`,
+    `- 杂曜神煞：${p.adjectiveStars.map((s) => s.name).join("、") || "无"}｜长生:${p.changsheng12} 博士:${p.boshi12}`,
+    `- 对宫「${chart.palaces[surr.opposite].name}」[${chart.palaces[surr.opposite].heavenlyStem}${chart.palaces[surr.opposite].earthlyBranch}]：${fmtStarList(chart.palaces[surr.opposite].majorStars)}；辅煞：${chart.palaces[surr.opposite].minorStars.map((s) => s.name).join("、") || "无"}`,
+    `- 三合「${chart.palaces[surr.career].name}」[${chart.palaces[surr.career].heavenlyStem}${chart.palaces[surr.career].earthlyBranch}]：${fmtStarList(chart.palaces[surr.career].majorStars)}`,
+    `- 三合「${chart.palaces[surr.wealth].name}」[${chart.palaces[surr.wealth].heavenlyStem}${chart.palaces[surr.wealth].earthlyBranch}]：${fmtStarList(chart.palaces[surr.wealth].majorStars)}`,
+    `- 宫干(${p.heavenlyStem})飞星四化：${rays.map((r) => `化${r.mutagen}(${r.star})→${r.toPalaceName}${r.isOutwardSelf ? "[离心自化]" : r.isInwardOpposite ? "[向心自化/冲对宫]" : ""}`).join("；")}`,
+  ];
+
+  if (horo) {
+    lines.push(
+      ``,
+      `【当前运限叠盘（目标日期 ${horo.targetDate}，虚岁 ${horo.nominalAge}）】`,
+      `- 大限：${horo.decadal.heavenlyStem}${horo.decadal.earthlyBranch}（叠${chart.palaces[horo.decadal.index]?.name}）四化：禄${horo.decadal.mutagen[0]} 权${horo.decadal.mutagen[1]} 科${horo.decadal.mutagen[2]} 忌${horo.decadal.mutagen[3]}`,
+      `- 流年：${horo.yearly.heavenlyStem}${horo.yearly.earthlyBranch}（叠${chart.palaces[horo.yearly.index]?.name}）四化：禄${horo.yearly.mutagen[0]} 权${horo.yearly.mutagen[1]} 科${horo.yearly.mutagen[2]} 忌${horo.yearly.mutagen[3]}`,
+      `- 流月：${horo.monthly.heavenlyStem}${horo.monthly.earthlyBranch}（叠${chart.palaces[horo.monthly.index]?.name}）四化：禄${horo.monthly.mutagen[0]} 权${horo.monthly.mutagen[1]} 科${horo.monthly.mutagen[2]} 忌${horo.monthly.mutagen[3]}`,
+    );
+  }
+
+  const patterns = detectClassicPatterns(chart);
+  if (patterns.length > 0) {
+    lines.push(
+      ``,
+      `【本盘确定性命中格局（严禁自行编造未列格局）】`,
+      ...patterns.map((pt) => `- ${pt.name}（${pt.basis}）：${pt.summary}`),
+    );
+  }
+
+  lines.push(
+    ``,
+    `【全盘十二宫速览】`,
+    ...chart.palaces.map(
+      (x) =>
+        `· ${x.name}[${x.heavenlyStem}${x.earthlyBranch}]${x.isBodyPalace ? "(身)" : ""}(大限${x.decadal.range[0]}-${x.decadal.range[1]}): ${fmtStarList(x.majorStars)} | 辅煞:${x.minorStars.map((s) => s.name).join("、") || "无"}`,
+    ),
+    ``,
+    `【解读风格要求】`,
+    focus.style === "plain"
+      ? `请用「白话决策版」回答：少堆术语，把星曜与四化翻译成现实中的性格机制、具体机会、主要风险、时间窗口与可执行建议，并给出 2-3 条可验证的现实观察信号，方便用户事后复盘。`
+      : `请用「专业术数版」回答：严格依据上述盘面星曜、庙旺、三方四正、宫干飞星四化（含自化/冲照）与大限流年引动逐层拆解格局、象义与应期，最后给出可验证的现实事件线索。`,
+    ``,
+    `【用户问题】`,
+    focus.question.trim(),
+  );
+
+  return lines.join("\n");
+}

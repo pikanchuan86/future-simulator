@@ -34,11 +34,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://jianlian.site"),
   title: {
-    default: "建联 · 未来模拟器",
+    default: "建联 · 紫微天机",
     template: "%s · 建联",
   },
   description:
-    "建联是擅长未来推演的 AI 助手,帮你拆解关键变量、可能路径、风险信号和可复查预测。",
+    "建联 · 紫微天机：确定性紫微斗数交互活盘（真太阳时、多流派四化、SVG 飞星连线、五层运限叠盘）+ 本机 AI 盘面深度断事与应验复盘。",
   alternates: {
     canonical: "/",
   },
