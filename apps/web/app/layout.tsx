@@ -28,32 +28,32 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#f7f9fc",
+  themeColor: "#faf9f6",
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://jianlian.site"),
   title: {
-    default: "建联 · 紫微天机",
-    template: "%s · 建联",
+    default: "紫微天机",
+    template: "%s · 紫微天机",
   },
   description:
-    "建联 · 紫微天机：确定性紫微斗数交互活盘（真太阳时、多流派四化、SVG 飞星连线、五层运限叠盘）+ 本机 AI 盘面深度断事与应验复盘。",
+    "紫微天机：把命盘变成可验证的人生推演。离线精准排盘、真太阳时与飞星四化，对话式 AI 深度断事、按需交互活盘与应验复盘。",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "建联 · 未来模拟器",
-    description: "把未来问题变成可复盘预测。看路径、概率、依据、反证信号和复盘时间。",
+    title: "紫微天机 · 对话式紫微斗数推演",
+    description: "把命盘变成可验证的人生推演。离线精准排盘、真太阳时与飞星四化，对话式深度断事与应验复盘。",
     url: "https://jianlian.site",
-    siteName: "建联",
+    siteName: "紫微天机",
     locale: "zh_CN",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "建联 · 未来模拟器",
-    description: "把未来问题变成可复盘预测。看路径、概率、依据、反证信号和复盘时间。",
+    title: "紫微天机 · 对话式紫微斗数推演",
+    description: "把命盘变成可验证的人生推演。离线精准排盘、真太阳时与飞星四化，对话式深度断事与应验复盘。",
   },
 };
 

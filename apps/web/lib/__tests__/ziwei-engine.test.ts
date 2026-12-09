@@ -11,6 +11,7 @@ import {
   equationOfTimeMinutes,
   findCity,
   PALACE_GRID_POS,
+  parseBirthFromText,
   runRectification,
   surroundedIndices,
   toTrueSolarTime,
@@ -208,4 +209,15 @@ test("synastry computes bidirectional cross-chart flying stars and palace overla
   assert.ok(prompt.includes("甲方"));
   assert.ok(prompt.includes("乙方"));
   assert.ok(prompt.includes("双向飞星四化入宫"));
+});
+
+test("parseBirthFromText extracts solar/lunar dates, hours, shichen, and gender safely", () => {
+  const a = parseBirthFromText("我是1992年3月22日下午3点半出生的女命，今年适合换工作吗？");
+  assert.deepEqual(a, { date: "1992-03-22", hour: 15, minute: 30, gender: "女", calendar: "solar" });
+
+  const b = parseBirthFromText("农历1990-6-26 午时 男 看看财运");
+  assert.deepEqual(b, { date: "1990-06-26", hour: 12, minute: 0, gender: "男", calendar: "lunar" });
+
+  // 普通年份讨论不应误判
+  assert.equal(parseBirthFromText("2026年AI行业会怎么发展？"), null);
 });
