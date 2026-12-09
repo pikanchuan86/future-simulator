@@ -45,6 +45,7 @@ export async function POST(req: Request) {
   let sessionId: string | undefined;
   let conversationId: string | undefined;
   let ziweiMode = false;
+  let ziweiContext = "";
   try {
     const body = await req.json();
     inputMessages = body?.messages;
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
     sessionId = cleanTrackingId(body?.sessionId);
     conversationId = cleanTrackingId(body?.conversationId);
     ziweiMode = body?.ziweiMode === true;
+    ziweiContext = typeof body?.ziweiContext === "string" ? body.ziweiContext.trim().slice(0, 6000) : "";
   } catch {
     return new Response("请求体不是合法 JSON", { status: 400 });
   }
@@ -147,6 +149,7 @@ export async function POST(req: Request) {
             ...(ziweiMode
               ? {
                   system:
+                    ziweiContext ||
                     "【紫微天机专业解盘模式】用户已提供离线确定性引擎算出的完整紫微斗数命盘、三方四正、宫干飞星四化与运限叠盘数据。请严格依据给定盘面星曜、庙旺、四化与引动进行深度断事：绝不重排或编造任何未列出的星曜；按用户要求的白话或专业风格清晰分段输出（核心格局/象义、现实机会与风险、时间窗口与行动建议、2-3条可复盘的观察信号），务实理性、不恐吓、不装神弄鬼。",
                 }
               : {}),

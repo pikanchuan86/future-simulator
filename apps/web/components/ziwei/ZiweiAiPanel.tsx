@@ -14,7 +14,8 @@ import {
   XCircle,
 } from "lucide-react";
 import {
-  buildZiweiAiPrompt,
+  buildZiweiFocusQuestion,
+  buildZiweiSystemContext,
   computeFlyingRays,
   detectClassicPatterns,
   surroundedIndices,
@@ -132,7 +133,8 @@ export function ZiweiAiPanel({
     setTab("ai");
     setQuestion("");
 
-    const prompt = buildZiweiAiPrompt(chart, horoscope, {
+    const ziweiContext = buildZiweiSystemContext(chart);
+    const prompt = buildZiweiFocusQuestion(chart, horoscope, {
       palaceIndex: palace.index,
       activeLayer,
       style,
@@ -163,6 +165,7 @@ export function ZiweiAiPanel({
         body: JSON.stringify({
           lang: "zh",
           ziweiMode: true,
+          ziweiContext,
           messages: [{ role: "user", content: prompt }],
         }),
       });

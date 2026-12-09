@@ -431,6 +431,70 @@ function fmtStarList(stars: StarInfo[]): string {
 }
 
 /**
+ * 构建稳定可复用（100% 命中 oMLX KV-Cache）的紫微系统前缀：同一张命盘跨宫位连问时逐字不变。
+ */
+export function buildZiweiSystemContext(chart: ZiweiFullChart): string {
+  const schoolMeta = SCHOOLS[chart.schoolConfig.school] ?? SCHOOLS.default;
+  const patterns = detectClassicPatterns(chart);
+  const lines: string[] = [
+    `【紫微天机专业解盘模式 · 确定性盘面底座 · 严禁重排或编造任何未列星曜】`,
+    `命主信息：${chart.input.name ? `${chart.input.name} · ` : ""}${chart.gender}｜公历 ${chart.solarDate}（农历 ${chart.lunarDate} ${chart.shichen}）｜八字：${chart.bazi}`,
+    `流派规则：${schoolMeta.name}｜五行局：${chart.fiveElements}｜命主：${chart.soul}｜身主：${chart.body}${chart.trueSolar ? `｜已按${chart.input.cityName || "出生地"}真太阳时修正(${chart.trueSolar.totalOffsetMin >= 0 ? "+" : ""}${chart.trueSolar.totalOffsetMin}分)` : ""}`,
+  ];
+  if (patterns.length > 0) {
+    lines.push(
+      ``,
+      `【本盘确定性命中格局（严禁编造未列格局）】`,
+      ...patterns.map((pt) => `- ${pt.name}（${pt.basis}）：${pt.summary}`),
+    );
+  }
+  lines.push(
+    ``,
+    `【全盘十二宫静态总览】`,
+    ...chart.palaces.map(
+      (x) =>
+        `· ${x.name}[${x.heavenlyStem}${x.earthlyBranch}]${x.isBodyPalace ? "(身)" : ""}(大限${x.decadal.range[0]}-${x.decadal.range[1]}): ${fmtStarList(x.majorStars)} | 辅煞:${x.minorStars.map((s) => s.name).join("、") || "无"}`,
+    ),
+    ``,
+    `回答要求：严格以给定盘面星曜、庙旺、四化与飞星为准；清晰分段给出核心判断、现实机会与风险、可执行建议及 2-3 条可复盘观察信号；务实理性、不恐吓、不装神弄鬼。`,
+  );
+  return lines.join("\n");
+}
+
+/**
+ * 构建当前单次点宫追问的轻量动态消息（配合 buildZiweiSystemContext 使用，极大加速 Prefill）。
+ */
+export function buildZiweiFocusQuestion(
+  chart: ZiweiFullChart,
+  horo: HoroscopeSnapshot | null,
+  focus: AiPromptFocus,
+): string {
+  const p = chart.palaces[focus.palaceIndex] ?? chart.palaces[chart.mingPalaceIndex];
+  const surr = surroundedIndices(p.index);
+  const rays = computeFlyingRays(chart.palaces, p.index, chart.schoolConfig.school);
+  const activeSlice =
+    horo && focus.activeLayer !== "origin" ? horo[focus.activeLayer] : null;
+  const overlayName = activeSlice ? activeSlice.palaceNames[p.index] : "";
+
+  const lines: string[] = [
+    `【当前焦点宫位】本命「${p.name}」[${p.heavenlyStem}${p.earthlyBranch}]${p.isBodyPalace ? "(身宫)" : ""}${p.isOriginalPalace ? "(来因宫)" : ""}${overlayName ? ` ｜ 当前${activeSlice?.label}叠「${overlayName}」` : ""}`,
+    `- 本宫主星：${fmtStarList(p.majorStars)}；辅煞：${p.minorStars.map((s) => `${s.name}${s.mutagen ? `[化${s.mutagen}]` : ""}`).join("、") || "无"}；杂曜：${p.adjectiveStars.map((s) => s.name).join("、") || "无"}`,
+    `- 三方四正：对宫${chart.palaces[surr.opposite].name}(${fmtStarList(chart.palaces[surr.opposite].majorStars)})；三合${chart.palaces[surr.career].name}(${fmtStarList(chart.palaces[surr.career].majorStars)})、${chart.palaces[surr.wealth].name}(${fmtStarList(chart.palaces[surr.wealth].majorStars)})`,
+    `- 宫干(${p.heavenlyStem})飞星：${rays.map((r) => `化${r.mutagen}(${r.star})→${r.toPalaceName}${r.isOutwardSelf ? "[离心自化]" : r.isInwardOpposite ? "[向心冲对宫]" : ""}`).join("；")}`,
+  ];
+  if (horo) {
+    lines.push(
+      `【运限叠盘(${horo.targetDate}，虚岁${horo.nominalAge})】大限${horo.decadal.heavenlyStem}${horo.decadal.earthlyBranch}(四化:${horo.decadal.mutagen.join("/")})；流年${horo.yearly.heavenlyStem}${horo.yearly.earthlyBranch}(叠${chart.palaces[horo.yearly.index]?.name}，四化:${horo.yearly.mutagen.join("/")})；流月${horo.monthly.heavenlyStem}${horo.monthly.earthlyBranch}(四化:${horo.monthly.mutagen.join("/")})`,
+    );
+  }
+  lines.push(
+    `【风格】${focus.style === "plain" ? "白话决策版（少堆术语，翻译成现实行为与建议）" : "专业术数版（逐层拆星曜庙旺、三方四正与飞星引动）"}`,
+    `【问题】${focus.question.trim()}`,
+  );
+  return lines.join("\n");
+}
+
+/**
  * 构建发送给建联后端的确定性紫微盘面上下文（杜绝模型自己排盘或编造星曜）。
  */
 export function buildZiweiAiPrompt(

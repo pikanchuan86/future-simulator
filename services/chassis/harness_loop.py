@@ -3,6 +3,7 @@
 import asyncio
 import datetime
 import json
+import re
 import time
 import uuid
 
@@ -10,10 +11,128 @@ import httpx
 
 import futurecard
 import promptkit
+import settings
 from providers import ProviderError
 from research import collect_research, ground_header
 from runlog import append_run_log
 from settings import HARNESS_MODEL, HARNESS_SERVICE_TIER, HARNESS_URL, MAX_SECONDS, TOKEN
+
+_REALTIME_SEARCH_RE = re.compile(
+    r"今天|昨天|昨日|明天|刚刚|最新|新闻|股价|汇率|天气|实时|搜索|查一下|查证|现价|目前多少|"
+    r"\b(?:today|yesterday|latest|breaking|news|price|weather|search|current)\b",
+    re.IGNORECASE,
+)
+
+
+def _should_use_direct_fast_path(body: dict, intent: str, last_user: str) -> bool:
+    """Bypass Harness subprocess cold-start for Ziwei readings and non-search normal chats."""
+    if not settings.DIRECT_LLM_BASE or intent != "normal":
+        return False
+    custom_system = str(body.get("system") or "").strip()
+    metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    if metadata.get("ziweiMode") is True or ("紫微" in custom_system):
+        return True
+    return not _REALTIME_SEARCH_RE.search(last_user)
+
+
+def _build_direct_messages(body: dict, lang: str) -> list[dict]:
+    custom_system = str(body.get("system") or "").strip()
+    persona_text = promptkit.load_persona(str(body.get("persona") or ""))
+    if custom_system and "紫微" in custom_system:
+        sys_prompt = promptkit._IDENTITY_RULE + "\n\n" + custom_system
+    else:
+        today = datetime.date.today().isoformat()
+        parts = [
+            f"(今天是 {today}。)",
+            promptkit._IDENTITY_RULE,
+            "你是「建联」，务实、简洁、说真话的 AI 顾问。先给结论或立场，再给理由；不确定就直说，绝不编造；不做选股。",
+        ]
+        if lang == "en":
+            parts.append("Respond ENTIRELY in English.")
+        if persona_text:
+            parts.append("【参考思维框架（仅借鉴分析方法，严禁冒充本人）】\n" + persona_text)
+        sys_prompt = "\n\n".join(parts)
+
+    msgs: list[dict] = [{"role": "system", "content": sys_prompt}]
+    raw_messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+    for m in raw_messages[-20:]:
+        if not isinstance(m, dict):
+            continue
+        role = m.get("role")
+        if role not in ("user", "assistant"):
+            continue
+        content = str(m.get("content") or "")[:8000]
+        if content:
+            msgs.append({"role": role, "content": content})
+    return msgs
+
+
+async def _run_direct_llm(
+    client: httpx.AsyncClient,
+    body: dict,
+    lang: str,
+    send,
+    metrics: dict,
+    output_parts: list[str],
+    run_log: dict,
+    t0: float,
+) -> None:
+    llm_t0 = time.monotonic()
+    payload = {
+        "model": settings.DIRECT_LLM_MODEL or HARNESS_MODEL,
+        "messages": _build_direct_messages(body, lang),
+        "stream": True,
+        "max_tokens": 4096,
+        "chat_template_kwargs": {"enable_thinking": False},
+        "reasoning": {"effort": "none"},
+        "stream_options": {"include_usage": True},
+    }
+    headers = {"Content-Type": "application/json"}
+    if settings.DIRECT_LLM_KEY:
+        headers["Authorization"] = f"Bearer {settings.DIRECT_LLM_KEY}"
+
+    async with client.stream(
+        "POST",
+        settings.DIRECT_LLM_BASE + "/chat/completions",
+        headers=headers,
+        json=payload,
+        timeout=httpx.Timeout(connect=5.0, read=MAX_SECONDS, write=30.0, pool=10.0),
+    ) as resp:
+        if resp.status_code != 200:
+            detail = (await resp.aread()).decode("utf-8", "ignore")[:400]
+            raise ProviderError(f"Direct LLM HTTP {resp.status_code}: {detail}")
+        async for raw in resp.aiter_lines():
+            line = raw.strip()
+            if not line or not line.startswith("data:"):
+                continue
+            data_str = line[5:].strip()
+            if data_str == "[DONE]":
+                break
+            try:
+                chunk = json.loads(data_str)
+            except json.JSONDecodeError:
+                continue
+            usage = chunk.get("usage")
+            if isinstance(usage, dict):
+                details = usage.get("prompt_tokens_details")
+                if isinstance(details, dict) and isinstance(details.get("cached_tokens"), int):
+                    run_log["cached_tokens"] = details["cached_tokens"]
+            choices = chunk.get("choices")
+            if not isinstance(choices, list) or not choices:
+                continue
+            delta = choices[0].get("delta") if isinstance(choices[0], dict) else None
+            text = str((delta or {}).get("content") or "")
+            if text:
+                if metrics["first_text_ms"] is None:
+                    metrics["first_text_ms"] = int((time.monotonic() - t0) * 1000)
+                output_parts.append(text)
+                await send({"type": "text", "text": text})
+
+    run_log["worker"] = "direct-omlx"
+    run_log["model"] = settings.DIRECT_LLM_MODEL or HARNESS_MODEL
+    run_log["llm_calls"] = 1
+    run_log["llm_ms"] = int((time.monotonic() - llm_t0) * 1000)
+    run_log["fallback_used"] = False
 
 
 def utc_now():
@@ -114,6 +233,22 @@ async def run_harness_loop(client: httpx.AsyncClient, body: dict, emit) -> None:
             await send({"type": "done", "text": "", "meta": done_meta(duration_ms, False)})
             run_log.update({"status": "ok", "duration_ms": duration_ms, "first_text_ms": metrics["first_text_ms"], "tool_calls": 0, "structured": False})
             return
+
+        if _should_use_direct_fast_path(body, intent, last_user):
+            try:
+                await _run_direct_llm(client, body, lang, send, metrics, output_parts, run_log, t0)
+                if "".join(output_parts).strip():
+                    duration_ms = int((time.monotonic() - t0) * 1000)
+                    await send({"type": "done", "text": "", "meta": done_meta(duration_ms, False)})
+                    run_log.update({"status": "ok", "duration_ms": duration_ms,
+                                    "first_text_ms": metrics["first_text_ms"], "tool_calls": 0, "structured": False})
+                    return
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                # 仅在未输出任何正文时透明回退到 Harness
+                if output_parts:
+                    raise
 
         harness_session = "run-" + "".join(c for c in request_id if c.isalnum() or c in "_.:-")[:110]
         research = None
