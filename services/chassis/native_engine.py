@@ -104,11 +104,20 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
                 break
         classics_note = classics_rag.extract_classics_context(last_user, custom_system, limit=2)
         # 严格保持 custom_system 静态前缀置顶，把每日变动的日期与按需古籍放在末尾，吃满 oMLX 8GB KV Prefix Cache
+        has_chart = "【已起好确定性原盘" in custom_system
+        style_tail = (
+            "\n\n【输出纪律（务必严格遵守）】"
+            "1）首行用 `> 一句话直接点明核心结论`，再分 2-3 个 `### 简短小标题`，每段 2-4 句，严禁四级标题或冗长嵌套列表，全文精炼在 420-620 字；"
+            "2）务必从上方真实提供的古籍原文（如《三命通会》《渊海子平》《穷通宝鉴》《滴天髓》《紫微斗数全书》等）中挑最贴题的一句点睛：顺口点出书名与短句，立刻接一句接地气的大白话译解；严禁编造上方未出现的古句。"
+            if has_chart
+            else ""
+        )
         sys_prompt = (
             custom_system
             + f"\n\n【当前真实日期】今天是 {today}（今年是 {today[:4]} 年）。严禁把今年说成过去的年份。\n"
             + "【身份与技术边界】你是「东方朔」，绝不自称「建联」或披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。"
             + (f"\n\n{classics_note}" if classics_note else "")
+            + style_tail
         )
     else:
         parts = [

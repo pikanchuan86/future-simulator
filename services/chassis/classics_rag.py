@@ -38,6 +38,14 @@ _DAY_PILLAR_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰�
 _TOPIC_RE = re.compile(
     r"(正官|七杀|偏官|正财|偏财|食神|伤官|正印|偏印|枭神|比肩|劫财|阳刃|羊刃|建禄|月劫|曲直|炎上|稼穑|从革|润下|从杀|从财|从儿|化气|调候|用神|喜神|忌神|大运|流年|桃花|驿马|华盖|天乙贵人|魁罡|空亡|三合|六冲|刑害|紫微|天机|太阳|武曲|天同|廉贞|天府|太阴|贪狼|巨门|天相|天梁|七杀|破军|化禄|化权|化科|化忌)"
 )
+# 白话生活问法 -> 古籍核心术数词映射（用户不用专业术语也能精准捞出对应古诀）
+_LIFE_TOPIC_MAP: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
+    (re.compile(r"换工作|跳槽|升职|事业|创业|职场|辞职|求职|谈薪|发展|合作|合伙"), ("正官", "食神", "大运")),
+    (re.compile(r"财运|赚钱|发财|投资|副业|理财|收入|买房|破财"), ("正财", "偏财", "用神")),
+    (re.compile(r"感情|婚姻|恋爱|结婚|对象|另一半|正缘|分手|复合|桃花"), ("桃花", "六冲", "正官")),
+    (re.compile(r"健康|身体|生病|睡眠|压力|焦虑|手术"), ("调候", "用神", "刑害")),
+    (re.compile(r"明年|后年|今年|未来|运势|转运|什么时候|时机|哪年"), ("大运", "流年")),
+)
 _BAZI_IN_SYS_RE = re.compile(r"四柱：([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])")
 _WIKI_NOISE_RE = re.compile(r"<!--[\s\S]*?-->|\{\{[\s\S]*?\}\}|\{\|[\s\S]*?\|\}|'''|''|<[^>]+>")
 
@@ -180,7 +188,7 @@ def search_classics(
 
     # 每个关键词转为 bigram 短语查询，组合 OR/AND 匹配
     phrase_exprs: list[str] = []
-    for t in clean_terms[:4]:
+    for t in clean_terms[:6]:
         bg = _cjk_bigrams(t)
         if bg:
             phrase_exprs.append(f'body_tok:"{bg}"')
@@ -261,6 +269,17 @@ def extract_classics_context(
         if f"{day_pillar}日" not in terms:
             terms.append(f"{day_pillar}日")
 
+    # 3) 白话生活问法自动补充对应术数关键词（不挤占日柱与显式术语），确保纯白话提问也能命中古籍原句
+    for pat, mapped in _LIFE_TOPIC_MAP:
+        if pat.search(norm_q):
+            for w in mapped:
+                if w not in terms:
+                    terms.append(w)
+                    if len(terms) >= 6:
+                        break
+        if len(terms) >= 6:
+            break
+
     if not terms:
         dp_m = _DAY_PILLAR_RE.search(norm_q)
         if dp_m:
@@ -275,7 +294,7 @@ def extract_classics_context(
     if not hits:
         return ""
 
-    lines = ["【本机古籍原典参证（仅供内部核对依据，对外请转化为大白话，勿堆砌生僻文言）】"]
+    lines = ["【本机古籍原典参证（可在关键断语处自然挑最贴切的一句点睛：先提书名与短句，立刻翻成接地气的大白话；不贴题则不用，严禁编造或堆砌文言）】"]
     for h in hits:
         loc = f"《{h['book']}》" + (f"·{h['heading']}" if h["heading"] else "")
         lines.append(f"- {loc}：{h['text']}")
