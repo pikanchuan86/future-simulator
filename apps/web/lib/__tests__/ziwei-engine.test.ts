@@ -361,7 +361,6 @@ test("Layer 1+2 classics integration: 120 Qiongtong cells, strict 3-layer patter
   const sys = buildMasterSystemContext(chart, null);
   assert.match(sys, /子平八字双盘合参/);
   assert.match(sys, /紫微原典匹配/);
-  assert.match(sys, /<<<FOLLOWUPS>>>/);
 
   // 流式安全拆分动态追问（不闪现半截标签，完整 JSON 和行列表都可提取）
   const streaming = splitMasterFollowUps("这是正文。\n<<<FOL");

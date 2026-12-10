@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 import settings
 from harness_loop import run_harness_loop
-from native_engine import run_native_loop
+from native_engine import generate_followups, run_native_loop
 from providers import ProviderError
 from runlog import append_event_log, recent_events, recent_runs
 from settings import (
@@ -128,6 +128,23 @@ async def post_events(request: Request):
         "occurred_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     })
     return JSONResponse({"ok": True}, status_code=202)
+
+
+@app.post("/followups")
+async def post_followups(request: Request):
+    if not authorized(request):
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    try:
+        body = await request.json()
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    question = str(body.get("question") or "").strip()
+    answer = str(body.get("answer") or "").strip()
+    has_chart = body.get("hasChart") is True
+    items = await generate_followups(
+        MODEL_CLIENT, question, answer, has_chart=has_chart
+    )
+    return JSONResponse({"followUps": items})
 
 
 @app.post("/image")

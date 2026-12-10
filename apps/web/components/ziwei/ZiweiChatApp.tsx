@@ -193,22 +193,6 @@ function describePartialBirth(partial: PartialBirthState): string {
   return `已告知：${got.join("、")}；还缺：${missing.join("、")}`;
 }
 
-function buildFollowUps(lastQuestion: string, hasChart: boolean): string[] {
-  if (!hasChart) {
-    return ["我不太记得出生时辰，能帮我推吗？"];
-  }
-  if (/工作|事业|跳槽|创业|职场|打工|升职/.test(lastQuestion)) {
-    return ["今年具体哪几个月最关键？", "顺便看看我今年的财运", "那感情方面怎么走？"];
-  }
-  if (/感情|对象|伴侣|婚姻|分手|复合|桃花|合盘/.test(lastQuestion)) {
-    return ["今年感情的关键月份在哪？", "我适合什么性格的另一半？", "顺便看看今年事业和财运"];
-  }
-  if (/财|钱|投资|赚钱|副业/.test(lastQuestion)) {
-    return ["今年哪几个月进财最稳？", "我最容易在什么地方破财？", "事业上该怎么借势？"];
-  }
-  return ["今年哪几个月要重点留意？", "看看我今年的财运与机会", "感情和婚姻这块怎么看？"];
-}
-
 const STARTER_PROMPTS = [
   {
     tag: "事业",
@@ -246,6 +230,7 @@ export function ZiweiChatApp() {
   const [partnerHint, setPartnerHint] = useState<ParsedBirthHint | null>(null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingFollowUps, setLoadingFollowUps] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savingCardId, setSavingCardId] = useState<string | null>(null);
   const [exportingChart, setExportingChart] = useState(false);
@@ -260,6 +245,7 @@ export function ZiweiChatApp() {
   const [mobileFocus, setMobileFocus] = useState<boolean>(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const followUpAbortRef = useRef<AbortController | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const shouldStickBottomRef = useRef<boolean>(true);
@@ -358,7 +344,9 @@ export function ZiweiChatApp() {
 
   const handleNewChat = () => {
     abortRef.current?.abort();
+    followUpAbortRef.current?.abort();
     setLoading(false);
+    setLoadingFollowUps(false);
     setChatId(nextId("m"));
     setMessages([]);
     setBirthHint(rememberedBirth);
@@ -378,7 +366,9 @@ export function ZiweiChatApp() {
 
   const handleOpenChat = (chat: SavedChat) => {
     abortRef.current?.abort();
+    followUpAbortRef.current?.abort();
     setLoading(false);
+    setLoadingFollowUps(false);
     setChatId(chat.id);
     setMessages(chat.messages);
     setBirthHint(chat.birthHint ?? null);
@@ -507,6 +497,8 @@ export function ZiweiChatApp() {
     };
 
     shouldStickBottomRef.current = true;
+    followUpAbortRef.current?.abort();
+    setLoadingFollowUps(false);
     const nextMessages = [...currentHistory, userTurn, placeholder];
     setMessages(nextMessages);
     setInput("");
@@ -605,7 +597,45 @@ export function ZiweiChatApp() {
           : m,
       );
       setMessages(finalMessages);
-      if (parsedFinal.body.trim()) saveCurrentChat(finalMessages, chatId, nextBirth, nextPartner);
+      if (parsedFinal.body.trim()) {
+        saveCurrentChat(finalMessages, chatId, nextBirth, nextPartner);
+
+        // 回答结束后立即调用独立轻量 /api/followups，基于本轮真实问题与刚说出的回答精准联想 3 条追问
+        if (!errText && parsedFinal.followUps.length === 0) {
+          const fuAc = new AbortController();
+          followUpAbortRef.current = fuAc;
+          setLoadingFollowUps(true);
+          void fetch("/api/followups", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: fuAc.signal,
+            body: JSON.stringify({
+              question: q,
+              answer: parsedFinal.body,
+              hasChart: Boolean(chartForPrompt),
+            }),
+          })
+            .then((r) => (r.ok ? r.json() : { followUps: [] }))
+            .then((data: { followUps?: string[] }) => {
+              const items = Array.isArray(data.followUps) ? data.followUps.slice(0, 3) : [];
+              if (items.length === 0 || fuAc.signal.aborted) return;
+              const enriched = finalMessages.map((m) =>
+                m.id === assistantId ? { ...m, followUps: items } : m,
+              );
+              setMessages(enriched);
+              saveCurrentChat(enriched, chatId, nextBirth, nextPartner);
+            })
+            .catch(() => {
+              // ignore abort or network hiccup
+            })
+            .finally(() => {
+              if (followUpAbortRef.current === fuAc) {
+                followUpAbortRef.current = null;
+                setLoadingFollowUps(false);
+              }
+            });
+        }
+      }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         setMessages((prev) =>
@@ -905,13 +935,9 @@ export function ZiweiChatApp() {
   );
 
   const lastTurn = messages[messages.length - 1];
-  const lastUserTurn = [...messages].reverse().find((m) => m.role === "user");
-  const followUpSuggestions =
-    !loading && lastTurn?.role === "assistant" && lastTurn.content && !lastTurn.error
-      ? lastTurn.followUps && lastTurn.followUps.length > 0
-        ? lastTurn.followUps
-        : buildFollowUps(lastUserTurn?.content ?? "", Boolean(activeChartBundle))
-      : [];
+  const canShowFollowUpArea =
+    !loading && lastTurn?.role === "assistant" && Boolean(lastTurn.content) && !lastTurn.error;
+  const followUpSuggestions = canShowFollowUpArea ? (lastTurn.followUps ?? []) : [];
 
   return (
     <div
@@ -1274,7 +1300,7 @@ export function ZiweiChatApp() {
                   );
                 })}
 
-                {followUpSuggestions.length > 0 && (
+                {canShowFollowUpArea && (followUpSuggestions.length > 0 || loadingFollowUps || !activeChartBundle) && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {!activeChartBundle && (
                       <button
@@ -1290,20 +1316,35 @@ export function ZiweiChatApp() {
                         点此快速报生辰
                       </button>
                     )}
-                    {followUpSuggestions.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => void sendQuestion(s)}
-                        className={`rounded-full border px-3.5 py-1.5 text-[12.5px] cursor-pointer transition ${
-                          isInk
-                            ? "border-white/10 bg-[#141E26] text-slate-300 hover:border-[#56C2C7]/45 hover:text-[#6AD1D6]"
-                            : "border-[#DCE4EE] bg-white/90 text-[#3B4C5E] hover:border-[#147D83]/45 hover:text-[#147D83] shadow-2xs"
-                        }`}
-                      >
-                        {s}
-                      </button>
-                    ))}
+                    {loadingFollowUps && followUpSuggestions.length === 0 ? (
+                      <>
+                        <span
+                          className={`h-8 w-36 rounded-full animate-pulse ${
+                            isInk ? "bg-white/[0.06]" : "bg-[#E7EEF5]"
+                          }`}
+                        />
+                        <span
+                          className={`h-8 w-44 rounded-full animate-pulse ${
+                            isInk ? "bg-white/[0.06]" : "bg-[#E7EEF5]"
+                          }`}
+                        />
+                      </>
+                    ) : (
+                      followUpSuggestions.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => void sendQuestion(s)}
+                          className={`rounded-full border px-3.5 py-1.5 text-[12.5px] cursor-pointer transition ${
+                            isInk
+                              ? "border-white/10 bg-[#141E26] text-slate-300 hover:border-[#56C2C7]/45 hover:text-[#6AD1D6]"
+                              : "border-[#DCE4EE] bg-white/90 text-[#3B4C5E] hover:border-[#147D83]/45 hover:text-[#147D83] shadow-2xs"
+                          }`}
+                        >
+                          {s}
+                        </button>
+                      ))
+                    )}
                   </div>
                 )}
 

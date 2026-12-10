@@ -3,9 +3,23 @@ import unittest
 from pathlib import Path
 
 import classics_rag
+import native_engine
 
 
 class ClassicsRagTests(unittest.TestCase):
+    def test_parse_followup_list_preserves_years_and_cleans_bullets(self):
+        parsed = native_engine._parse_followup_list(
+            '["2027年再换工作会比今年更稳吗？", "1. 合伙人分歧怎么谈退出机制？", "对方命盘里看重哪块？"]'
+        )
+        self.assertEqual(
+            parsed,
+            [
+                "2027年再换工作会比今年更稳吗？",
+                "合伙人分歧怎么谈退出机制？",
+                "对方命盘里看重哪块？",
+            ],
+        )
+
     def test_build_and_search_handles_simplified_and_traditional(self):
         with tempfile.TemporaryDirectory() as tmp:
             lib = Path(tmp) / "lib"

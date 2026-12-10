@@ -254,6 +254,101 @@ async def _execute_tool(name: str, raw_args: str) -> str:
         return f"工具调用失败: {str(exc)[:200]}"
 
 
+async def generate_followups(
+    client: httpx.AsyncClient,
+    question: str,
+    answer: str,
+    *,
+    has_chart: bool = False,
+) -> list[str]:
+    """基于本轮真实问题与刚生成的回答，通过本机 oMLX 快速联想 3 条强关联追问（~400ms）。"""
+    q = str(question or "").strip()[:800]
+    a = str(answer or "").strip()[:2400]
+    if not q or not a:
+        return []
+
+    sys_prompt = (
+        "你负责根据「用户刚才的问题」和「东方朔刚给出的回答」，站在用户第一人称视角，"
+        "联想出 3 个最自然、与本轮内容强关联、用户看完回答后最想立刻追问的问题。\n"
+        "硬性规则：\n"
+        "1. 每条必须直接扣住本轮问题或回答里刚提到的具体人物、具体事件、具体月份/年份、具体风险点或具体建议；\n"
+        "2. 严禁输出泛泛套话（绝不要笼统问「看看今年财运」「那感情怎么走」「今年哪几个月最关键」）；\n"
+        "3. 每条 8-22 个汉字，口语自然，像真人顺口接着问的话；\n"
+        + (
+            "4. 当前尚未拿到生辰起盘，3 条追问中可保留 1 条围绕对方刚才的困惑继续深聊，其余紧扣报生辰/校对时辰细节；\n"
+            if not has_chart
+            else ""
+        )
+        + '只输出严格 JSON 字符串数组，如 ["问题1", "问题2", "问题3"]，不要任何解释、标号或代码块。'
+    )
+    user_msg = f"【用户刚才的问题】\n{q}\n\n【东方朔刚才的回答】\n{a}"
+
+    payload = {
+        "model": settings.DIRECT_LLM_MODEL or settings.HARNESS_MODEL,
+        "messages": [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_msg},
+        ],
+        "stream": False,
+        "max_tokens": 200,
+        "temperature": 0.45,
+        "chat_template_kwargs": {"enable_thinking": False},
+        "reasoning": {"effort": "none"},
+    }
+    headers = {"Content-Type": "application/json"}
+    if settings.DIRECT_LLM_KEY:
+        headers["Authorization"] = f"Bearer {settings.DIRECT_LLM_KEY}"
+
+    try:
+        resp = await client.post(
+            settings.DIRECT_LLM_BASE + "/chat/completions",
+            headers=headers,
+            json=payload,
+            timeout=httpx.Timeout(connect=3.0, read=12.0, write=10.0, pool=5.0),
+        )
+        if resp.status_code != 200:
+            return []
+        data = resp.json()
+        raw = str(data.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+    except Exception:
+        return []
+
+    return _parse_followup_list(raw)
+
+
+def _parse_followup_list(raw: str) -> list[str]:
+    if not raw:
+        return []
+    out: list[str] = []
+
+    def clean_item(s: str) -> str:
+        text = s.strip()
+        text = re.sub(r"^(?:[-•*]\s+|\d+[.、)）]\s*)", "", text)
+        text = text.strip(" \"'「」『』[](),，")
+        return text.strip()
+
+    m = re.search(r"\[[\s\S]*\]", raw)
+    if m:
+        try:
+            parsed = json.loads(m.group(0))
+            if isinstance(parsed, list):
+                for item in parsed:
+                    if isinstance(item, str):
+                        c = clean_item(item)
+                        if 4 <= len(c) <= 36 and c not in out:
+                            out.append(c)
+        except Exception:
+            pass
+
+    if not out:
+        for line in raw.splitlines():
+            c = clean_item(line)
+            if 4 <= len(c) <= 36 and c not in out:
+                out.append(c)
+
+    return out[:3]
+
+
 async def run_native_loop(client: httpx.AsyncClient, body: dict, emit) -> None:
     """Native 3-layer loop: Next -> Chassis -> oMLX (0ms subprocess cold-start)."""
     started_at, t0 = _utc_now(), time.monotonic()
