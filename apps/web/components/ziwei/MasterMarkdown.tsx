@@ -23,19 +23,19 @@ export function MasterMarkdown({ content, isInk }: Props) {
   const verdictGlassOptics = useMemo<GlassOptics>(
     () => ({
       bendMode: "bezel",
-      bendDepth: 0.34,
-      refraction: 1.25,
-      dispersion: 0.25,
-      rimShine: 0.78,
-      saturation: 1.55,
-      borderColor: isInk ? "#56C2C7" : "#147D83",
-      borderAlpha: isInk ? 0.28 : 0.16,
-      borderWidth: 0.85,
+      bendDepth: 0.3,
+      refraction: 1.15,
+      dispersion: 0.16,
+      rimShine: 0.72,
+      saturation: 1.35,
+      borderColor: isInk ? "#FFFFFF" : "#000000",
+      borderAlpha: isInk ? 0.16 : 0.08,
+      borderWidth: 0.75,
       dark: {
-        tintColor: "#11212A",
-        tint: 0.44,
-        borderColor: "#56C2C7",
-        borderAlpha: 0.28,
+        tintColor: "#181A1F",
+        tint: 0.62,
+        borderColor: "#FFFFFF",
+        borderAlpha: 0.16,
       },
     }),
     [isInk],
@@ -118,7 +118,7 @@ export function MasterMarkdown({ content, isInk }: Props) {
       blockquote: ({ children }) => (
         <GlassCard
           blur={3}
-          tint={isInk ? 0.44 : 0.58}
+          tint={isInk ? 0.62 : 0.78}
           optics={verdictGlassOptics}
           className="my-3.5 rounded-[20px] px-4 py-3 text-[15px] leading-[1.78]"
         >
@@ -129,7 +129,7 @@ export function MasterMarkdown({ content, isInk }: Props) {
                 isInk ? "bg-[#56C2C7]" : "bg-[#147D83]"
               }`}
             />
-            <div className={isInk ? "text-[#EDF5F7]" : "text-[#15242E]"}>{children}</div>
+            <div className={isInk ? "text-[#F5F5F7]" : "text-[#1D1D1F]"}>{children}</div>
           </blockquote>
         </GlassCard>
       ),
@@ -183,7 +183,7 @@ export function MasterMarkdown({ content, isInk }: Props) {
   return (
     <div
       className={`min-w-0 max-w-full [&>h2+p]:mt-0 [&>h3+p]:mt-0 [&>h4+p]:mt-0 ${
-        isInk ? "text-[#D7E1EA]" : "text-[#253240]"
+        isInk ? "text-[#E5E5EA]" : "text-[#1D1D1F]"
       }`}
     >
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>

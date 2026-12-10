@@ -84,32 +84,23 @@ const CHATS_STORAGE_KEY = "jl_ziwei_master_chats_v2";
 const SELF_BIRTH_KEY = "jl_ziwei_self_birth_v1";
 
 /**
- * 刘伯温「北极星仪」官方标志（外周天开环 + 倾角黄道环 + 紫微四芒帝星 + 青玉星枢），
- * 支持标准双色线稿与 `jewel` 液态晶雕渐变质感（用于玻璃态图标主视觉）。
+ * 刘伯温「北极星仪」极简双色标志（外周天开环 + 倾角黄道环 + 紫微四芒帝星 + 青玉星枢），
+ * 遵循苹果极简克制原则：纯黑白主线 + 青玉星芒，无多余金属渐变或发光滤镜。
  */
 function LiuBowenAstrolabeMark({
   size = 32,
   strokeWidth,
   starColor = "#147D83",
-  variant = "flat",
-  isInk = false,
   className = "",
 }: {
   size?: number;
   strokeWidth?: number;
   starColor?: string;
-  variant?: "flat" | "jewel";
-  isInk?: boolean;
   className?: string;
 }) {
-  const uid = React.useId().replace(/:/g, "");
   const sw = strokeWidth ?? (size <= 28 ? 5.8 : size <= 44 ? 4.4 : 3.6);
   const sw2 = Number((sw * 0.85).toFixed(2));
   const dotR = sw >= 5 ? 4.8 : 4.2;
-  const isJewel = variant === "jewel";
-  const ringGradId = `lb-ring-${uid}`;
-  const eclipticGradId = `lb-ecl-${uid}`;
-  const starGradId = `lb-star-${uid}`;
 
   return (
     <svg
@@ -121,59 +112,10 @@ function LiuBowenAstrolabeMark({
       aria-hidden="true"
       className={`shrink-0 ${className}`}
     >
-      {isJewel && (
-        <defs>
-          <linearGradient id={ringGradId} x1="20" y1="18" x2="108" y2="110" gradientUnits="userSpaceOnUse">
-            {isInk ? (
-              <>
-                <stop offset="0%" stopColor="#FFFFFF" />
-                <stop offset="52%" stopColor="#C4F1F3" />
-                <stop offset="100%" stopColor="#56C2C7" />
-              </>
-            ) : (
-              <>
-                <stop offset="0%" stopColor="#0E252A" />
-                <stop offset="55%" stopColor="#194B52" />
-                <stop offset="100%" stopColor="#147D83" />
-              </>
-            )}
-          </linearGradient>
-          <linearGradient id={eclipticGradId} x1="16" y1="88" x2="112" y2="38" gradientUnits="userSpaceOnUse">
-            {isInk ? (
-              <>
-                <stop offset="0%" stopColor="#72D9DE" stopOpacity="0.62" />
-                <stop offset="50%" stopColor="#ECFCFC" stopOpacity="0.96" />
-                <stop offset="100%" stopColor="#65D2D8" stopOpacity="0.68" />
-              </>
-            ) : (
-              <>
-                <stop offset="0%" stopColor="#147D83" stopOpacity="0.56" />
-                <stop offset="50%" stopColor="#10343B" stopOpacity="0.92" />
-                <stop offset="100%" stopColor="#1B8F96" stopOpacity="0.62" />
-              </>
-            )}
-          </linearGradient>
-          <linearGradient id={starGradId} x1="44" y1="41" x2="84" y2="87" gradientUnits="userSpaceOnUse">
-            {isInk ? (
-              <>
-                <stop offset="0%" stopColor="#FFFFFF" />
-                <stop offset="48%" stopColor="#8CF3F6" />
-                <stop offset="100%" stopColor="#26A9B0" />
-              </>
-            ) : (
-              <>
-                <stop offset="0%" stopColor="#2AC0C7" />
-                <stop offset="52%" stopColor="#147D83" />
-                <stop offset="100%" stopColor="#0A5459" />
-              </>
-            )}
-          </linearGradient>
-        </defs>
-      )}
       <path
         d="M104.8 53.8A42 42 0 1 1 83.7 26.9"
         fill="none"
-        stroke={isJewel ? `url(#${ringGradId})` : "currentColor"}
+        stroke="currentColor"
         strokeWidth={sw}
         strokeLinecap="round"
       />
@@ -184,27 +126,15 @@ function LiuBowenAstrolabeMark({
         ry="20.5"
         transform="rotate(-34 64 64)"
         fill="none"
-        stroke={isJewel ? `url(#${eclipticGradId})` : "currentColor"}
+        stroke="currentColor"
         strokeWidth={sw2}
-        strokeOpacity={isJewel ? "1" : "0.76"}
+        strokeOpacity="0.72"
       />
       <path
         d="M64 41C65.6 55.6 70.6 62.4 83.5 64C70.6 65.6 65.6 72.4 64 87C62.4 72.4 57.4 65.6 44.5 64C57.4 62.4 62.4 55.6 64 41Z"
-        fill={isJewel ? `url(#${starGradId})` : starColor}
+        fill={starColor}
       />
-      {isJewel && (
-        <path
-          d="M64 52C64.9 59.6 67.4 63.1 74 64C67.4 64.9 64.9 68.4 64 76C63.1 68.4 60.6 64.9 54 64C60.6 63.1 63.1 59.6 64 52Z"
-          fill="#FFFFFF"
-          fillOpacity={isInk ? "0.8" : "0.52"}
-        />
-      )}
-      <circle
-        cx="97.8"
-        cy="38.8"
-        r={dotR}
-        fill={isJewel ? `url(#${starGradId})` : starColor}
-      />
+      <circle cx="97.8" cy="38.8" r={dotR} fill={starColor} />
     </svg>
   );
 }
@@ -377,7 +307,7 @@ export function ZiweiChatApp() {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 136)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 36)}px`;
   }, [input]);
 
   const activeChartBundle = useMemo(() => {
@@ -479,29 +409,29 @@ export function ZiweiChatApp() {
   const logoOrbOptics = useMemo<GlassOptics>(
     () => ({
       bendMode: "edge",
-      light: 1.35,
-      rim: 1.45,
-      rimWidth: 1.25,
-      bevel: 1.35,
-      fresnel: 1.45,
-      reflection: 1.55,
-      caustic: 1.3,
-      refraction: 1.35,
-      dispersion: 0.42,
-      magnify: 0.14,
-      saturation: 1.65,
+      light: 1.25,
+      rim: 1.35,
+      rimWidth: 1.1,
+      bevel: 1.25,
+      fresnel: 1.25,
+      reflection: 1.4,
+      caustic: 1.15,
+      refraction: 1.25,
+      dispersion: 0.24,
+      magnify: 0.1,
+      saturation: 1.35,
       cursorLight: true,
-      shadow: 1.15,
+      shadow: 1.1,
       shadowSoftness: 1.25,
-      shadowOffset: 1.1,
-      borderColor: isInk ? "#A6F4F7" : "#FFFFFF",
-      borderAlpha: isInk ? 0.36 : 0.65,
-      borderWidth: 0.9,
+      shadowOffset: 1.05,
+      borderColor: isInk ? "#FFFFFF" : "#000000",
+      borderAlpha: isInk ? 0.22 : 0.06,
+      borderWidth: 0.8,
       dark: {
-        tintColor: "#0E222B",
-        tint: 0.22,
-        borderColor: "#A6F4F7",
-        borderAlpha: 0.36,
+        tintColor: "#181A1F",
+        tint: 0.56,
+        borderColor: "#FFFFFF",
+        borderAlpha: 0.22,
       },
     }),
     [isInk],
@@ -510,24 +440,24 @@ export function ZiweiChatApp() {
   const miniLogoOptics = useMemo<GlassOptics>(
     () => ({
       bendMode: "edge",
-      light: 1.25,
-      rim: 1.35,
-      bevel: 1.2,
-      fresnel: 1.3,
-      reflection: 1.35,
-      caustic: 1.15,
-      refraction: 1.2,
-      dispersion: 0.3,
-      saturation: 1.55,
-      shadow: 0.85,
-      borderColor: isInk ? "#96EEF2" : "#FFFFFF",
-      borderAlpha: isInk ? 0.32 : 0.55,
-      borderWidth: 0.8,
+      light: 1.15,
+      rim: 1.2,
+      bevel: 1.1,
+      fresnel: 1.15,
+      reflection: 1.25,
+      caustic: 1.0,
+      refraction: 1.1,
+      dispersion: 0.18,
+      saturation: 1.3,
+      shadow: 0.8,
+      borderColor: isInk ? "#FFFFFF" : "#000000",
+      borderAlpha: isInk ? 0.18 : 0.06,
+      borderWidth: 0.75,
       dark: {
-        tintColor: "#0F222C",
-        tint: 0.24,
-        borderColor: "#96EEF2",
-        borderAlpha: 0.32,
+        tintColor: "#181A1F",
+        tint: 0.54,
+        borderColor: "#FFFFFF",
+        borderAlpha: 0.18,
       },
     }),
     [isInk],
@@ -536,19 +466,19 @@ export function ZiweiChatApp() {
   const pillOptics = useMemo<GlassOptics>(
     () => ({
       bendMode: "bezel",
-      bendDepth: 0.56,
-      refraction: 1.45,
-      dispersion: 0.35,
-      rimShine: 0.88,
-      saturation: 1.65,
-      borderColor: isInk ? "#7FDDE2" : "#147D83",
-      borderAlpha: isInk ? 0.32 : 0.16,
-      borderWidth: 0.8,
+      bendDepth: 0.48,
+      refraction: 1.25,
+      dispersion: 0.18,
+      rimShine: 0.78,
+      saturation: 1.35,
+      borderColor: isInk ? "#FFFFFF" : "#000000",
+      borderAlpha: isInk ? 0.16 : 0.07,
+      borderWidth: 0.75,
       dark: {
-        tintColor: "#10202A",
-        tint: 0.38,
-        borderColor: "#7FDDE2",
-        borderAlpha: 0.32,
+        tintColor: "#181A1F",
+        tint: 0.58,
+        borderColor: "#FFFFFF",
+        borderAlpha: 0.16,
       },
     }),
     [isInk],
@@ -556,20 +486,27 @@ export function ZiweiChatApp() {
 
   const composerOptics = useMemo<GlassOptics>(
     () => ({
-      bendMode: "bezel",
-      bendDepth: 0.4,
-      refraction: 1.48,
-      dispersion: 0.32,
-      rimShine: 0.86,
-      saturation: 1.65,
-      borderColor: isInk ? "#6AD5DA" : "#147D83",
-      borderAlpha: isInk ? 0.34 : 0.16,
-      borderWidth: 0.9,
+      bendMode: "edge",
+      light: 1.05,
+      rim: 1.15,
+      bevel: 1.05,
+      fresnel: 1.0,
+      reflection: 1.1,
+      caustic: 0.9,
+      refraction: 1.15,
+      dispersion: 0.2,
+      saturation: 1.35,
+      shadow: 0.95,
+      shadowSoftness: 1.2,
+      cursorLight: true,
+      borderColor: isInk ? "#FFFFFF" : "#000000",
+      borderAlpha: isInk ? 0.16 : 0.07,
+      borderWidth: 0.8,
       dark: {
-        tintColor: "#111F29",
-        tint: 0.42,
-        borderColor: "#6AD5DA",
-        borderAlpha: 0.34,
+        tintColor: "#191B20",
+        tint: 0.62,
+        borderColor: "#FFFFFF",
+        borderAlpha: 0.16,
       },
     }),
     [isInk],
@@ -578,19 +515,19 @@ export function ZiweiChatApp() {
   const starterCardOptics = useMemo<GlassOptics>(
     () => ({
       bendMode: "bezel",
-      bendDepth: 0.36,
-      refraction: 1.38,
-      dispersion: 0.28,
-      rimShine: 0.82,
-      saturation: 1.65,
-      borderColor: isInk ? "#6AD5DA" : "#147D83",
-      borderAlpha: isInk ? 0.28 : 0.14,
-      borderWidth: 0.85,
+      bendDepth: 0.3,
+      refraction: 1.15,
+      dispersion: 0.16,
+      rimShine: 0.74,
+      saturation: 1.35,
+      borderColor: isInk ? "#FFFFFF" : "#000000",
+      borderAlpha: isInk ? 0.14 : 0.07,
+      borderWidth: 0.75,
       dark: {
-        tintColor: "#101E28",
-        tint: 0.38,
-        borderColor: "#6AD5DA",
-        borderAlpha: 0.28,
+        tintColor: "#16181D",
+        tint: 0.64,
+        borderColor: "#FFFFFF",
+        borderAlpha: 0.14,
       },
     }),
     [isInk],
@@ -598,11 +535,11 @@ export function ZiweiChatApp() {
 
   const userBubbleOptics = useMemo<GlassOptics>(
     () => ({
-      light: 1.15,
-      rim: 1.25,
-      fresnel: 1.25,
-      reflection: 1.2,
-      shadow: 0.7,
+      light: 1.1,
+      rim: 1.15,
+      fresnel: 1.1,
+      reflection: 1.15,
+      shadow: 0.65,
     }),
     [],
   );
@@ -1033,21 +970,20 @@ export function ZiweiChatApp() {
         >
           <div
             data-glass-host=""
-            className="relative flex h-10 w-10 items-center justify-center rounded-[13px] border border-white/40 bg-white/50 shadow-sm backdrop-blur-md dark:border-white/20 dark:bg-[#132630]/55"
+            className="relative flex h-9 w-9 items-center justify-center rounded-[11px] border border-black/[0.06] bg-white/80 shadow-xs backdrop-blur-md dark:border-white/15 dark:bg-[#181A1F]/80"
           >
             <GlassLayer
               material="clear"
-              tint={isInk ? 0.22 : 0.18}
-              blur={0.6}
+              tint={isInk ? 0.52 : 0.68}
+              blur={1}
               swell={false}
               optics={miniLogoOptics}
             />
             <LiuBowenAstrolabeMark
-              size={26}
+              size={24}
               strokeWidth={4.2}
-              variant="jewel"
-              isInk={isInk}
-              className="relative z-10"
+              starColor={isInk ? "#56C2C7" : "#147D83"}
+              className={`relative z-10 ${isInk ? "text-[#F5F5F7]" : "text-[#1D1D1F]"}`}
             />
           </div>
           <div>
@@ -1071,9 +1007,9 @@ export function ZiweiChatApp() {
         material="clear"
         size="md"
         pull={false}
-        tint={isInk ? 0.38 : 0.54}
+        tint={isInk ? 0.54 : 0.72}
         onClick={handleNewChat}
-        className="mt-6 w-full !justify-between !rounded-2xl px-4 text-[13px] font-medium"
+        className="mt-6 h-10 w-full !justify-between rounded-full px-4 text-[13px] font-medium"
       >
         <span className="inline-flex items-center gap-2">
           <Plus className="w-4 h-4 text-[#147D83] dark:text-[#56C2C7]" />
@@ -1124,9 +1060,9 @@ export function ZiweiChatApp() {
       {rememberedBirth && (
         <GlassCard
           blur={3}
-          tint={isInk ? 0.42 : 0.58}
+          tint={isInk ? 0.62 : 0.78}
           optics={starterCardOptics}
-          className="mt-3 rounded-[18px] px-3 py-2.5 text-[11.5px] space-y-1"
+          className="mt-3 rounded-[20px] px-3.5 py-2.5 text-[11.5px] space-y-1"
         >
           <div className="flex items-center justify-between">
             <span className="opacity-60">已记住生辰</span>
@@ -1181,70 +1117,88 @@ export function ZiweiChatApp() {
     </div>
   );
 
-  // 液态玻璃浮窗输入框（晶透倒角折射 + 青玉液态发送键）
+  // 苹果风 48px 液滴捏出输入框：空态为极简一体玻璃胶囊；打字或生成中从右侧液态「捏」出 48×48 圆形发送/停止液滴
+  const hasDroplet = Boolean(input.trim()) || loading;
   const composerBox = (
     <div ref={composerWrapRef} className="w-full">
-      <GlassCard
-        blur={3.5}
-        tint={isInk ? 0.42 : 0.56}
-        optics={composerOptics}
-        className="w-full rounded-[28px]"
+      <form
+        data-glass-host=""
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendQuestion(input);
+        }}
+        className={`relative flex h-12 w-full items-center rounded-[24px] border shadow-sm backdrop-blur-md ${
+          isInk
+            ? "border-white/15 bg-[#191B20]/75 text-[#F5F5F7]"
+            : "border-black/[0.08] bg-white/80 text-[#1D1D1F]"
+        }`}
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendQuestion(input);
-          }}
-          className="w-full"
-        >
-          <div className="flex items-end gap-2 pl-4 pr-2.5 py-2.5">
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void sendQuestion(input);
-                }
-              }}
-              placeholder="报上生辰与性别，或直接说你想问的事…"
-              className={`max-h-[136px] min-h-[38px] flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-[1.55] outline-none ${
-                isInk ? "text-slate-100 placeholder:text-slate-400/80" : "text-[#16202C] placeholder:text-[#788A9E]"
-              }`}
-            />
+        <GlassLayer
+          material="clear"
+          tint={isInk ? 0.6 : 0.74}
+          blur={3.5}
+          swell={false}
+          droplet={hasDroplet ? "apart" : "merged"}
+          restHeight={48}
+          optics={composerOptics}
+        />
 
+        <div
+          className="relative z-10 flex h-full w-full items-center pl-4 transition-[padding] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+          style={{ paddingRight: hasDroplet ? 72 : 16 }}
+        >
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void sendQuestion(input);
+              }
+            }}
+            placeholder="报上生辰与性别，或直接说你想问的事…"
+            className={`max-h-[36px] min-h-[24px] flex-1 resize-none overflow-y-auto bg-transparent py-1 text-[15px] leading-[1.45] outline-none ${
+              isInk
+                ? "text-[#F5F5F7] placeholder:text-[#8E8E93]"
+                : "text-[#1D1D1F] placeholder:text-[#8E8E93]"
+            }`}
+          />
+        </div>
+
+        {/* 右侧 48×48 液滴操作键：由 WebGL2 GlassLayer 原生捏出与融回 */}
+        <button
+          data-glass-drop=""
+          type={loading ? "button" : "submit"}
+          onClick={loading ? stopReading : undefined}
+          disabled={!hasDroplet}
+          aria-hidden={!hasDroplet || undefined}
+          tabIndex={hasDroplet ? 0 : -1}
+          aria-label={loading ? "停一下" : "发送"}
+          className={`absolute top-0 right-0 z-10 flex h-12 w-12 items-center justify-center rounded-full cursor-pointer outline-none transition-all duration-250 ease-[cubic-bezier(.2,.8,.2,1)] ${
+            hasDroplet
+              ? "opacity-100 scale-100 pointer-events-auto"
+              : "opacity-0 scale-75 pointer-events-none"
+          }`}
+        >
+          <span
+            className={`flex h-8 w-8 items-center justify-center rounded-full transition-transform active:scale-90 ${
+              loading
+                ? "bg-[#D93848] text-white"
+                : isInk
+                  ? "bg-[#56C2C7] text-[#0A0B0D]"
+                  : "bg-[#147D83] text-white"
+            }`}
+          >
             {loading ? (
-              <GlassButton
-                material="tinted"
-                size="sm"
-                type="button"
-                pull={false}
-                onClick={stopReading}
-                aria-label="停一下"
-                icon={<Square className="w-3.5 h-3.5 fill-current" />}
-                className="!h-9 !w-9 !p-0 bg-[#C23B4B] text-white"
-              />
+              <Square className="w-3 h-3 fill-current" />
             ) : (
-              <GlassButton
-                material="tinted"
-                size="sm"
-                type="submit"
-                pull={false}
-                disabled={!input.trim()}
-                aria-label="发送"
-                icon={<ArrowUp className="w-4 h-4 stroke-[2.3]" />}
-                className={
-                  isInk
-                    ? "!h-9 !w-9 !p-0 bg-[#56C2C7] text-[#0B141A]"
-                    : "!h-9 !w-9 !p-0 bg-[#147D83] text-white"
-                }
-              />
+              <ArrowUp className="w-4 h-4 stroke-[2.4]" />
             )}
-          </div>
-        </form>
-      </GlassCard>
+          </span>
+        </button>
+      </form>
     </div>
   );
 
@@ -1256,14 +1210,14 @@ export function ZiweiChatApp() {
   return (
     <div
       className={`${isInk ? "theme-dark dark" : "theme-light"} ${isEmpty ? "min-h-dvh" : "h-dvh overflow-hidden"} w-full overflow-x-hidden flex ${
-        isInk ? "bg-[#0B1117] text-slate-100" : "bg-[#F5F8FC] text-[#16202C]"
+        isInk ? "bg-[#0A0B0D] text-[#F5F5F7]" : "bg-[#F2F2F7] text-[#1D1D1F]"
       }`}
     >
-      {/* 桌面常驻轻侧栏 */}
+      {/* 桌面常驻轻侧栏（纯净苹果抬升面，零杂色边框） */}
       <aside
         data-glass-skip=""
         className={`hidden lg:flex w-[240px] shrink-0 flex-col border-r px-4 py-6 sticky top-0 h-dvh z-10 ${
-          isInk ? "border-[#1A242D] bg-[#0F161D]" : "border-[#E1E8F0] bg-[#EEF3F8]"
+          isInk ? "border-white/[0.08] bg-[#15171A]" : "border-black/[0.07] bg-white"
         }`}
       >
         {sidebarBody}
@@ -1273,13 +1227,13 @@ export function ZiweiChatApp() {
       {mobileMenuOpen && (
         <div
           data-glass-skip=""
-          className="fixed inset-0 z-50 flex lg:hidden bg-[#0A131A]/45 backdrop-blur-[3px]"
+          className="fixed inset-0 z-50 flex lg:hidden bg-black/35 backdrop-blur-[3px]"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
             data-glass-skip=""
             className={`h-full w-[276px] max-w-[82vw] border-r px-4 py-5 shadow-2xl ${
-              isInk ? "border-[#1A242D] bg-[#0F161D]" : "border-[#E1E8F0] bg-[#EEF3F8]"
+              isInk ? "border-white/[0.08] bg-[#15171A]" : "border-black/[0.07] bg-white"
             }`}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1288,111 +1242,57 @@ export function ZiweiChatApp() {
         </div>
       )}
 
-      {/* 右侧主对话舞台（切换昼夜时 remount 玻璃层以即时重采暗/亮表面） */}
+      {/* 右侧主对话舞台（纯苹果灰白 / 纯玄黑素底，彻底砍掉装饰星轨与霓虹光晕） */}
       <div
         key={`stage-${theme}`}
         className={`flex flex-1 flex-col min-w-0 relative ${isEmpty ? "min-h-dvh" : "h-dvh overflow-hidden"}`}
+        style={{
+          background: isInk
+            ? "linear-gradient(180deg, #111317 0%, #0A0B0D 52%, #07080A 100%)"
+            : "linear-gradient(180deg, #FFFFFF 0%, #F2F2F7 48%, #EBEBF0 100%)",
+        }}
       >
-        {/* 纯 DOM 冰雾/玄墨天球光场（无 CSS filter/伪元素，供 WebGL2 液态玻璃真实折射光线与星轨） */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden select-none"
-          style={{
-            background: isInk
-              ? [
-                  "radial-gradient(ellipse 84% 52% at 50% 10%, rgba(86, 194, 199, 0.28), rgba(28, 128, 146, 0.12) 44%, transparent 74%)",
-                  "radial-gradient(circle 340px at 14% 78%, rgba(28, 152, 166, 0.22), transparent 70%)",
-                  "radial-gradient(circle 360px at 88% 64%, rgba(62, 122, 204, 0.20), transparent 70%)",
-                  "radial-gradient(circle 220px at 50% 34%, rgba(92, 214, 218, 0.14), transparent 70%)",
-                ].join(", ")
-              : [
-                  "radial-gradient(ellipse 86% 54% at 50% 10%, rgba(20, 125, 131, 0.22), rgba(56, 184, 190, 0.09) 46%, transparent 74%)",
-                  "radial-gradient(circle 360px at 12% 80%, rgba(20, 142, 152, 0.16), transparent 70%)",
-                  "radial-gradient(circle 380px at 88% 66%, rgba(68, 146, 218, 0.15), transparent 70%)",
-                  "radial-gradient(circle 220px at 50% 34%, rgba(20, 160, 168, 0.11), transparent 70%)",
-                ].join(", "),
-          }}
-        >
-          <svg
-            viewBox="0 0 900 900"
-            preserveAspectRatio="xMidYMid slice"
-            className="h-full w-full"
-            fill="none"
-          >
-            <g
-              stroke={isInk ? "#66D2D8" : "#147D83"}
-              strokeOpacity={isInk ? "0.18" : "0.14"}
-              strokeWidth="1.15"
-            >
-              <circle cx="450" cy="360" r="150" strokeOpacity={isInk ? "0.22" : "0.16"} />
-              <circle cx="450" cy="360" r="226" />
-              <circle cx="450" cy="360" r="326" strokeDasharray="3 9" />
-              <circle cx="450" cy="360" r="426" strokeOpacity={isInk ? "0.10" : "0.08"} />
-              <ellipse
-                cx="450"
-                cy="360"
-                rx="380"
-                ry="138"
-                transform="rotate(-24 450 360)"
-                strokeOpacity={isInk ? "0.22" : "0.16"}
-              />
-              <ellipse
-                cx="450"
-                cy="360"
-                rx="340"
-                ry="118"
-                transform="rotate(18 450 360)"
-                strokeOpacity={isInk ? "0.13" : "0.10"}
-              />
-              <line x1="450" y1="60" x2="450" y2="122" strokeOpacity="0.26" />
-              <line x1="450" y1="600" x2="450" y2="660" strokeOpacity="0.18" />
-              <line x1="150" y1="360" x2="210" y2="360" strokeOpacity="0.18" />
-              <line x1="690" y1="360" x2="750" y2="360" strokeOpacity="0.18" />
-            </g>
-          </svg>
-        </div>
-
-        {/* 手机液态玻璃浮顶栏（左侧菜单 + 居中品牌胶囊，取消右上角易误触 + 号） */}
+        {/* 手机液态玻璃浮顶栏（40px 档位：左侧菜单 + 居中品牌胶囊，零多余装饰） */}
         <header className="lg:hidden sticky top-0 z-20 flex h-[60px] items-center justify-between px-3.5 pt-1.5">
           <GlassButton
             material="clear"
-            size="sm"
+            size="md"
             pull={false}
-            tint={isInk ? 0.38 : 0.54}
+            tint={isInk ? 0.54 : 0.72}
             onClick={() => setMobileMenuOpen(true)}
             aria-label="打开菜单"
             icon={<Menu className="w-4 h-4" />}
-            className="!h-9 !w-9 !p-0"
+            className="!h-10 !w-10 !p-0"
           />
 
           <GlassButton
             material="clear"
-            size="sm"
+            size="md"
             pull={false}
-            tint={isInk ? 0.38 : 0.56}
+            tint={isInk ? 0.54 : 0.74}
             onClick={handleNewChat}
-            className="!h-9 px-3.5"
+            className="!h-10 px-4"
           >
             <span className="inline-flex items-center gap-2">
               <LiuBowenAstrolabeMark
                 size={19}
                 starColor={isInk ? "#56C2C7" : "#147D83"}
-                className={isInk ? "text-[#E6F3F3]" : "text-[#182422]"}
+                className={isInk ? "text-[#F5F5F7]" : "text-[#1D1D1F]"}
               />
               <span className="font-display text-[14.5px] font-semibold tracking-tight">刘伯温</span>
             </span>
           </GlassButton>
 
-          <span aria-hidden="true" className="h-9 w-9 shrink-0" />
+          <span aria-hidden="true" className="h-10 w-10 shrink-0" />
         </header>
 
         {/* 桌面右上角液态玻璃昼夜拨钮胶囊 */}
         <div className="hidden lg:flex fixed top-4 right-5 z-20">
           <GlassCard
             blur={3}
-            tint={isInk ? 0.4 : 0.56}
+            tint={isInk ? 0.58 : 0.76}
             optics={pillOptics}
-            className="flex items-center gap-2 rounded-full px-3 py-1.5"
+            className="flex h-10 items-center gap-2 rounded-full px-3"
           >
             <Sun
               className={`w-3.5 h-3.5 transition-opacity ${
@@ -1416,41 +1316,27 @@ export function ZiweiChatApp() {
         </div>
 
         {isEmpty ? (
-          /* 欢迎页：液态玻璃北极星仪晶球 + 静止玻璃年号胶囊 + 液态玻璃浮窗输入框 + 3 张晶透玻璃开场卡 */
-          <main className="relative z-10 mx-auto flex w-full max-w-[740px] flex-1 flex-col items-center justify-center px-4 py-7 sm:px-6">
+          /* 欢迎页：极净苹果白灰留白 + 纯粹厚晶玻璃北极星仪 + 静止玻璃胶囊 + 48px 液滴捏出输入框 + 3 张极简开场卡 */
+          <main className="relative z-10 mx-auto flex w-full max-w-[720px] flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
             <div className="relative mb-5 flex items-center justify-center">
-              {/* 柔和无硬边的纯 DOM 聚光青玉氛围（无 CSS filter，供厚晶液态玻璃折射出自然光晕而无圆形接缝） */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute h-[260px] w-[260px] sm:h-[300px] sm:w-[300px]"
-                style={{
-                  background: isInk
-                    ? "radial-gradient(circle at 46% 42%, rgba(86, 208, 216, 0.34) 0%, rgba(28, 146, 158, 0.16) 24%, rgba(20, 96, 128, 0.06) 46%, transparent 68%)"
-                    : "radial-gradient(circle at 46% 42%, rgba(20, 152, 160, 0.18) 0%, rgba(64, 176, 198, 0.09) 26%, rgba(120, 180, 224, 0.03) 48%, transparent 68%)",
-                }}
-              />
-              {/* 全通道 3D 光学照明（高光/菲涅尔/焦散/色散/触碰凝胶微弹）液态玻璃北极星仪图标 */}
               <div
                 data-glass-host=""
-                className="relative flex h-[88px] w-[88px] sm:h-[98px] sm:w-[98px] items-center justify-center rounded-[26px] sm:rounded-[30px] border border-white/75 bg-white/60 shadow-lg backdrop-blur-md dark:border-white/25 dark:bg-[#0F2430]/45 select-none"
+                className="relative flex h-[80px] w-[80px] sm:h-[88px] sm:w-[88px] items-center justify-center rounded-[24px] sm:rounded-[26px] border border-black/[0.06] bg-white/80 shadow-md backdrop-blur-md dark:border-white/18 dark:bg-[#181A1F]/80 select-none"
               >
                 <GlassLayer
                   material="clear"
-                  tint={isInk ? 0.18 : 0.28}
-                  blur={0.8}
+                  tint={isInk ? 0.54 : 0.72}
+                  blur={1.2}
                   swell={true}
                   pull={true}
                   optics={logoOrbOptics}
                 />
                 <LiuBowenAstrolabeMark
-                  size={70}
-                  strokeWidth={3.9}
-                  variant="jewel"
-                  isInk={isInk}
-                  className={`relative z-10 w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] ${
-                    isInk
-                      ? "drop-shadow-[0_2px_10px_rgba(86,216,224,0.48)]"
-                      : "drop-shadow-[0_2px_6px_rgba(12,56,64,0.18)]"
+                  size={60}
+                  strokeWidth={3.8}
+                  starColor={isInk ? "#56C2C7" : "#147D83"}
+                  className={`relative z-10 w-[54px] h-[54px] sm:w-[60px] sm:h-[60px] ${
+                    isInk ? "text-[#F5F5F7]" : "text-[#1D1D1F]"
                   }`}
                 />
               </div>
@@ -1459,16 +1345,16 @@ export function ZiweiChatApp() {
             <div className="mb-3">
               <GlassCard
                 blur={2.5}
-                tint={isInk ? 0.38 : 0.54}
+                tint={isInk ? 0.58 : 0.76}
                 optics={pillOptics}
-                className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[11.5px] font-medium tracking-wide"
+                className="inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[11.5px] font-medium tracking-wide"
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isInk ? "bg-[#66D5DA]" : "bg-[#147D83]"
+                    isInk ? "bg-[#56C2C7]" : "bg-[#147D83]"
                   }`}
                 />
-                <span className={isInk ? "text-[#8CE2E6]" : "text-[#0F6E74]"}>
+                <span className={isInk ? "text-[#E5E5EA]" : "text-[#1D1D1F]"}>
                   刘伯温 · {yearGanzhi}
                 </span>
               </GlassCard>
@@ -1478,8 +1364,8 @@ export function ZiweiChatApp() {
               坐下聊，想问什么？
             </h1>
             <p
-              className={`mt-2.5 mb-7 text-center text-[13.5px] sm:text-[14.5px] max-w-[460px] leading-relaxed ${
-                isInk ? "text-slate-400" : "text-[#5A6C7E]"
+              className={`mt-2.5 mb-7 text-center text-[13.5px] sm:text-[14.5px] max-w-[440px] leading-relaxed ${
+                isInk ? "text-[#98989D]" : "text-[#6E6E73]"
               }`}
             >
               报上你的出生年月日时和性别，或者直接说说眼下拿不准的事。
@@ -1489,11 +1375,11 @@ export function ZiweiChatApp() {
               <div className="mb-3.5">
                 <GlassCard
                   blur={2.5}
-                  tint={isInk ? 0.4 : 0.56}
+                  tint={isInk ? 0.58 : 0.76}
                   optics={pillOptics}
-                  className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[11.5px]"
+                  className="inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[11.5px]"
                 >
-                  <span className={isInk ? "text-slate-200" : "text-[#334658]"}>
+                  <span className={isInk ? "text-[#E5E5EA]" : "text-[#1D1D1F]"}>
                     沿用生辰 · {birthHint.calendar === "lunar" ? "农历" : ""}
                     {birthHint.date} {String(birthHint.hour).padStart(2, "0")}:
                     {String(birthHint.minute).padStart(2, "0")} {birthHint.gender}命
@@ -1511,27 +1397,27 @@ export function ZiweiChatApp() {
               </div>
             )}
 
-            <div className="w-full max-w-[680px]">{composerBox}</div>
+            <div className="w-full max-w-[660px]">{composerBox}</div>
 
-            {/* 三张液态玻璃分类引导卡 */}
-            <div className="mt-7 w-full max-w-[680px] space-y-3">
+            {/* 三张极简液态玻璃分类引导卡（统一 20px 同心圆角） */}
+            <div className="mt-7 w-full max-w-[660px] space-y-3">
               <div
                 className={`flex items-center gap-3 text-[11px] tracking-wider ${
-                  isInk ? "text-slate-500" : "text-[#6E8093]"
+                  isInk ? "text-[#8E8E93]" : "text-[#6E6E73]"
                 }`}
               >
                 <span>从一个问题开始</span>
-                <span className="h-px flex-1 bg-current opacity-20" />
+                <span className="h-px flex-1 bg-current opacity-15" />
               </div>
 
               <div className="flex flex-col sm:grid sm:grid-cols-3 gap-3">
                 {STARTER_PROMPTS.map((item) => (
                   <GlassCard
                     key={item.text}
-                    blur={2.8}
-                    tint={isInk ? 0.38 : 0.54}
+                    blur={3}
+                    tint={isInk ? 0.62 : 0.8}
                     optics={starterCardOptics}
-                    className="rounded-[22px] transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.985]"
+                    className="rounded-[20px] transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.985]"
                   >
                     <button
                       type="button"
@@ -1767,11 +1653,11 @@ export function ZiweiChatApp() {
                         <GlassButton
                           key={s}
                           material="clear"
-                          size="sm"
+                          size="md"
                           pull={false}
-                          tint={isInk ? 0.38 : 0.54}
+                          tint={isInk ? 0.56 : 0.74}
                           onClick={() => void sendQuestion(s)}
-                          className="max-w-full !h-auto min-h-9 py-1.5 px-3.5 !rounded-2xl !whitespace-normal text-left font-medium leading-snug text-[12.5px]"
+                          className="max-w-full !h-auto min-h-10 py-2 px-4 !rounded-[20px] !whitespace-normal text-left font-medium leading-snug text-[13px]"
                         >
                           <span className="break-words">{s}</span>
                         </GlassButton>
@@ -1787,8 +1673,8 @@ export function ZiweiChatApp() {
             <div
               className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pt-5 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5 ${
                 isInk
-                  ? "bg-gradient-to-t from-[#0B1117]/85 via-[#0B1117]/35 to-transparent"
-                  : "bg-gradient-to-t from-[#F5F8FC]/85 via-[#F5F8FC]/30 to-transparent"
+                  ? "bg-gradient-to-t from-[#0A0B0D]/90 via-[#0A0B0D]/40 to-transparent"
+                  : "bg-gradient-to-t from-[#EBEBF0]/90 via-[#F2F2F7]/40 to-transparent"
               }`}
             >
               <div className="pointer-events-auto mx-auto max-w-[680px]">{composerBox}</div>
