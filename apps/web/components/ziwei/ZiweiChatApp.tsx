@@ -1258,7 +1258,7 @@ export function ZiweiChatApp() {
           </svg>
         </div>
 
-        {/* 手机三胶囊液态玻璃浮顶栏 */}
+        {/* 手机液态玻璃浮顶栏（左侧菜单 + 居中品牌胶囊，取消右上角易误触 + 号） */}
         <header className="lg:hidden sticky top-0 z-20 flex h-[60px] items-center justify-between px-3.5 pt-1.5">
           <GlassButton
             material="clear"
@@ -1289,16 +1289,7 @@ export function ZiweiChatApp() {
             </span>
           </GlassButton>
 
-          <GlassButton
-            material="clear"
-            size="sm"
-            pull={false}
-            tint={isInk ? 0.38 : 0.54}
-            onClick={handleNewChat}
-            aria-label="新对话"
-            icon={<Plus className="w-4 h-4" />}
-            className="!h-9 !w-9 !p-0"
-          />
+          <span aria-hidden="true" className="h-9 w-9 shrink-0" />
         </header>
 
         {/* 桌面右上角液态玻璃昼夜拨钮胶囊 */}
