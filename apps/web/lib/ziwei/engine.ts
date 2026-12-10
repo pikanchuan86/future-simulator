@@ -14,7 +14,7 @@ import {
 import { toTrueSolarTime, type TrueSolarResult } from "./solar-time";
 import { detectClassicPatterns } from "./patterns";
 import { matchZiweiClassics } from "./classics-ziwei";
-import { analyzeBaziFromChart } from "./bazi-classics";
+import { analyzeBaziFromChart, computeBaziDayun, findActiveDayun } from "./bazi-classics";
 
 export type Gender = "男" | "女";
 export type CalendarType = "solar" | "lunar";
@@ -522,31 +522,141 @@ export function getYearGanzhiLabel(isoDate: string): string {
   return `${year} ${stem}${branch}年`;
 }
 
+export type QueriedPeriod = {
+  label: string;
+  isoDate: string; // YYYY-MM-DD（用于精确排流年/流月）
+  includeMonth: boolean;
+};
+
 /**
- * 构建「紫微算命先生」第一人称系统上下文：
- * - 若已从对话中拿到生辰并排好确定性星盘，把精确十二宫（含空宫确定性借星）、四化、运限与可选合盘塞入大脑；
- * - 若尚未拿到完整生辰，先生先接住对方心事，再自然温和地问清缺的生辰项（绝不丢表单、绝不用假示例盘）。
+ * 从用户追问中确定性识别提到的任意年份或月份（如「2027年」「明年开春」「后年」「未来三年」「下个月」「今年5月」），
+ * 让引擎在 <2ms 内提前算好该年/月叠盘与四化，彻底杜绝模型跨年盲猜。
+ */
+export function extractMentionedPeriods(question: string, currentIsoDate: string): QueriedPeriod[] {
+  const s = (question || "").trim();
+  if (!s) return [];
+  const [curY, curM] = currentIsoDate.split("-").map(Number);
+  if (!curY || !curM) return [];
+
+  const found: QueriedPeriod[] = [];
+  const seen = new Set<string>();
+  const add = (label: string, year: number, month: number, includeMonth: boolean) => {
+    if (year < 1950 || year > 2050) return;
+    const clampedM = Math.max(1, Math.min(12, month));
+    const key = includeMonth ? `${year}-${clampedM}` : `${year}`;
+    // 当前默认年份且无指定月份时，默认流年块已经覆盖，无需重复
+    if (!includeMonth && year === curY) return;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const isoDate = `${year}-${String(clampedM).padStart(2, "0")}-15`;
+    found.push({ label, isoDate, includeMonth });
+  };
+
+  // 1) 明确「2027年5月」或「2027年」
+  for (const m of s.matchAll(/(20[0-4]\d)\s*年(?:\s*(1[0-2]|0?[1-9])\s*月)?/g)) {
+    const yr = Number(m[1]);
+    const mo = m[2] ? Number(m[2]) : 6; // 取年中 6 月保证已过立春/春节，准确落在该农历年
+    add(m[2] ? `${yr}年${mo}月` : `${yr}年`, yr, mo, Boolean(m[2]));
+  }
+
+  // 2) 相对年份 + 可选月份（明年3月 / 明春 / 后年 / 大后年 / 去年 / 前年 / 未来三年）
+  const relMonth = s.match(/(明年|明春|开春|后年|去年)\s*(?:的)?\s*(1[0-2]|0?[1-9])\s*月/);
+  if (relMonth) {
+    const offset = relMonth[1] === "后年" ? 2 : relMonth[1] === "去年" ? -1 : 1;
+    const mo = Number(relMonth[2]);
+    add(`${curY + offset}年${mo}月`, curY + offset, mo, true);
+  }
+  if (/未来[3三]年|这[3三]年/.test(s)) {
+    add(`${curY + 1}年`, curY + 1, 6, false);
+    add(`${curY + 2}年`, curY + 2, 6, false);
+    add(`${curY + 3}年`, curY + 3, 6, false);
+  } else if (/未来[2两二]年/.test(s)) {
+    add(`${curY + 1}年`, curY + 1, 6, false);
+    add(`${curY + 2}年`, curY + 2, 6, false);
+  }
+  if (/明年|明春|明年开春/.test(s)) add(`${curY + 1}年`, curY + 1, /明春|开春/.test(s) ? 3 : 6, /明春|开春/.test(s));
+  if (/后年/.test(s)) add(`${curY + 2}年`, curY + 2, 6, false);
+  if (/大后年/.test(s)) add(`${curY + 3}年`, curY + 3, 6, false);
+  if (/去年/.test(s)) add(`${curY - 1}年`, curY - 1, 6, false);
+  if (/前年/.test(s)) add(`${curY - 2}年`, curY - 2, 6, false);
+
+  // 3) 下个月 / 今年具体月份（如「5月和8月」「今年10月」）
+  if (/下个月|下月/.test(s)) {
+    const ny = curM === 12 ? curY + 1 : curY;
+    const nm = curM === 12 ? 1 : curM + 1;
+    add(`${ny}年${nm}月`, ny, nm, true);
+  }
+  for (const m of s.matchAll(/(?<![\d年])(1[0-2]|[1-9])\s*月/g)) {
+    const mo = Number(m[1]);
+    if (mo !== curM) add(`${curY}年${mo}月`, curY, mo, true);
+  }
+
+  return found.slice(0, 3);
+}
+
+/**
+ * 100% 静态系统前缀（严格置顶，不含日期或个人盘面），让本机 oMLX 8GB KV Hot Cache
+ * 跨所有用户与所有会话零重算直接命中！
+ */
+export const MASTER_STATIC_SYSTEM_PREFIX = [
+  `【身份设定】你是一位精通紫微斗数、子平八字与人情世故的资深命理大师（叫「东方朔」），正隔着茶桌和来访者面对面聊天断事。若对方问你是谁或问你是什么模型，直接自然答「我是东方朔」，绝不自称建联、AI 或提及任何底层模型名称。`,
+  `【断事心法与手机阅读排版】`,
+  `1. 内严外浅：脑子里严格依据下方的紫微原盘（含空宫实借对宫）、三层格局破格条件、子平八字调候/十年大运与古籍原典交叉印证；对外永远讲听得懂的大白话，把星曜与十神翻译成「涉及谁、会发生什么、该怎么做」。`,
+  `2. 坦诚有度：紫微与八字同向时结论笃定；两套线索有张力或证据偏弱时直接点出矛盾让对方权衡，不强行圆话。先点出最大风险与最该避的坑，再给借势时机与 1-2 个可验证的时间窗口/现实观察锚点。`,
+  `3. 严禁编造：绝不编造未列出的星曜、格局、流年干支或古书原句；引用古诀必须严格来自下方给定原文，且顺手翻成白话。跨年或流月问题必须严格照下方「跨年/流月精确叠盘」数据回答。`,
+  `4. 手机排版节奏：`,
+  `   - 断事时先用一行引用（> 一句话直接点明核心结论），让人一眼看清答案；`,
+  `   - 再分 2 到 3 个简短小节（用 ### 简短小标题，如「### 先看底色」「### 流年走势」「### 实在建议」），每段 2-4 句话，清爽不粘连；`,
+  `   - 少用零碎多层列表和复杂表格；加粗只标 2-3 个关键词，不要把带括号的整段话包进加粗里；全文精炼在 380-580 字左右，末尾可留一句自然贴心的轻声追问。`,
+].join("\n");
+
+function formatHoroscopeBrief(
+  chart: ZiweiFullChart,
+  horo: HoroscopeSnapshot,
+  label: string,
+  includeMonth: boolean,
+  dayunLine?: string,
+): string {
+  const yr = horo.targetDate.slice(0, 4);
+  const yrGanZhi = `${horo.yearly.heavenlyStem}${horo.yearly.earthlyBranch}`;
+  const yrCareerIdx = horo.yearly.palaceNames.indexOf("官禄");
+  const yrWealthIdx = horo.yearly.palaceNames.indexOf("财帛");
+  const yrSpouseIdx = horo.yearly.palaceNames.indexOf("夫妻");
+  const rows = [
+    `[${label} · ${yr} ${yrGanZhi}年 · 虚岁${horo.nominalAge}]`,
+    `  大限：${horo.decadal.heavenlyStem}${horo.decadal.earthlyBranch}(${chart.palaces[horo.decadal.index]?.earthlyBranch}宫叠${chart.palaces[horo.decadal.index]?.name}，${fmtPalaceStarsWithBorrow(chart, horo.decadal.index)})｜四化：禄${horo.decadal.mutagen[0]} 权${horo.decadal.mutagen[1]} 科${horo.decadal.mutagen[2]} 忌${horo.decadal.mutagen[3]}`,
+    `  流年：命宫${chart.palaces[horo.yearly.index]?.earthlyBranch}宫(叠${chart.palaces[horo.yearly.index]?.name}，${fmtPalaceStarsWithBorrow(chart, horo.yearly.index)})｜四化：禄${horo.yearly.mutagen[0]} 权${horo.yearly.mutagen[1]} 科${horo.yearly.mutagen[2]} 忌${horo.yearly.mutagen[3]}`,
+    `  流年三要：官禄=${yrCareerIdx >= 0 ? `${chart.palaces[yrCareerIdx].earthlyBranch}(${fmtPalaceStarsWithBorrow(chart, yrCareerIdx)})` : "-"}；财帛=${yrWealthIdx >= 0 ? `${chart.palaces[yrWealthIdx].earthlyBranch}(${fmtPalaceStarsWithBorrow(chart, yrWealthIdx)})` : "-"}；夫妻=${yrSpouseIdx >= 0 ? `${chart.palaces[yrSpouseIdx].earthlyBranch}(${fmtPalaceStarsWithBorrow(chart, yrSpouseIdx)})` : "-"}`,
+  ];
+  if (includeMonth) {
+    rows.push(
+      `  该月流月：${horo.monthly.heavenlyStem}${horo.monthly.earthlyBranch}(叠${chart.palaces[horo.monthly.index]?.name}，${fmtPalaceStarsWithBorrow(chart, horo.monthly.index)})｜四化：禄${horo.monthly.mutagen[0]} 权${horo.monthly.mutagen[1]} 科${horo.monthly.mutagen[2]} 忌${horo.monthly.mutagen[3]}`,
+    );
+  }
+  if (dayunLine) rows.push(`  同期八字大运：${dayunLine}`);
+  return rows.join("\n");
+}
+
+export type ExtraHoroscopeEntry = {
+  label: string;
+  includeMonth: boolean;
+  horoscope: HoroscopeSnapshot;
+};
+
+/**
+ * 构建「东方朔」系统上下文（严格遵守静态前缀置顶原则，最大化 oMLX 8GB KV Prefix Cache 命中率）：
+ * 顺序：1) 静态人设心法 -> 2) 本人稳定原盘/格局/原典/八字大运 -> 3) 当前流年与追问跨年叠盘 -> 4) 可选合盘。
  */
 export function buildMasterSystemContext(
   chart: ZiweiFullChart | null,
   horo: HoroscopeSnapshot | null,
   partialNote?: string,
   partnerContext?: string,
+  extraHoroscopes?: ExtraHoroscopeEntry[],
 ): string {
-  const basePersona = [
-    `【身份设定】你是一位精通紫微斗数、子平八字与人情世故的资深命理大师（叫「东方朔」），正隔着茶桌和来访者面对面聊天断事。若对方问你是谁或问你是什么模型，直接自然答「我是东方朔」，绝不自称建联、AI 或提及任何底层模型名称。`,
-    `【断事心法与手机阅读排版】`,
-    `1. 内严外浅：脑子里严格依据下方的紫微原盘（含空宫实借对宫）、三层格局破格条件、子平八字调候与古籍原典交叉印证；对外永远讲听得懂的大白话，把星曜与十神翻译成「涉及谁、会发生什么、该怎么做」。`,
-    `2. 坦诚有度：紫微与八字同向时结论笃定；两套线索有张力或证据偏弱时直接点出矛盾让对方权衡，不强行圆话。先点出最大风险与最该避的坑，再给借势时机与 1-2 个可验证的时间窗口/现实观察锚点。`,
-    `3. 严禁编造：绝不编造未列出的星曜、格局或古书原句；引用古诀必须严格来自下方给定原文，且顺手翻成白话。`,
-    `4. 手机排版节奏：`,
-    `   - 断事时先用一行引用（> 一句话直接点明核心结论），让人一眼看清答案；`,
-    `   - 再分 2 到 3 个简短小节（用 ### 简短小标题，如「### 先看底色」「### 今年流年」「### 实在建议」），每段 2-4 句话，清爽不粘连；`,
-    `   - 少用零碎多层列表和复杂表格；加粗只标 2-3 个关键词，不要把带括号的整段话包进加粗里；全文精炼在 380-580 字左右，末尾可留一句自然贴心的轻声追问。`,
-  ];
-
   if (!chart) {
-    const missingLines = [
+    return [
+      MASTER_STATIC_SYSTEM_PREFIX,
       ``,
       `【当前状态：尚未起盘】`,
       partialNote
@@ -556,43 +666,24 @@ export function buildMasterSystemContext(
       `- 严禁自己瞎编或猜测任何命盘星曜！`,
       `- 先真诚接住对方眼下问的事或情绪（一两句点透问题核心），再自然地请对方报一下缺的信息：出生年月日（公历/农历都行）、大概几点钟（不确定时辰也没关系，说说早中晚或一两件过往大事也能帮着校对）、性别，顺带提一句出生城市会更准。`,
       `- 语气轻松自然，像老先生倒杯茶问一句「来，先把生辰报给我」，不要像填表问卷一样列清单。`,
-    ];
-    return [...basePersona, ...missingLines].join("\n");
+    ].join("\n");
   }
 
   const patterns = detectClassicPatterns(chart);
   const ming = chart.palaces[chart.mingPalaceIndex];
   const mingRays = computeFlyingRays(chart.palaces, ming.index, chart.schoolConfig.school);
+  const baziAnalysis = analyzeBaziFromChart(chart.bazi);
+  const dayunSchedule = computeBaziDayun(chart.bazi, chart.solarDate, chart.gender);
 
+  // 第 1+2 段：跨多轮完全稳定不变（静态前缀 + 本人原盘 + 古典格局 + 八字大运），最大化 KV Cache 复用
   const lines: string[] = [
-    ...basePersona,
+    MASTER_STATIC_SYSTEM_PREFIX,
     ``,
-  ];
-
-  if (horo) {
-    const yr = horo.targetDate.slice(0, 4);
-    const yrGanZhi = `${horo.yearly.heavenlyStem}${horo.yearly.earthlyBranch}`;
-    const yrCareerIdx = horo.yearly.palaceNames.indexOf("官禄");
-    const yrWealthIdx = horo.yearly.palaceNames.indexOf("财帛");
-    const yrSpouseIdx = horo.yearly.palaceNames.indexOf("夫妻");
-    lines.push(
-      `【当前真实时间与流年锚点 · 务必严格遵守】`,
-      `今天是 ${horo.targetDate}，今年是 ${yr} 年（${yrGanZhi}年），命主虚岁 ${horo.nominalAge} 岁。`,
-      `凡谈「今年」运势，必须严格按 ${yr} ${yrGanZhi} 年排布解读，严禁错说成 2024 甲辰年或 2025 乙巳年！`,
-      `- 当前大限：${horo.decadal.heavenlyStem}${horo.decadal.earthlyBranch}（大限命宫在${chart.palaces[horo.decadal.index]?.earthlyBranch}宫，叠本命${chart.palaces[horo.decadal.index]?.name}，主星：${fmtPalaceStarsWithBorrow(chart, horo.decadal.index)}）｜大限四化：禄${horo.decadal.mutagen[0]} 权${horo.decadal.mutagen[1]} 科${horo.decadal.mutagen[2]} 忌${horo.decadal.mutagen[3]}`,
-      `- 今年流年(${yr} ${yrGanZhi})：流年命宫在${chart.palaces[horo.yearly.index]?.earthlyBranch}宫（叠本命${chart.palaces[horo.yearly.index]?.name}，主星：${fmtPalaceStarsWithBorrow(chart, horo.yearly.index)}）｜流年四化：禄${horo.yearly.mutagen[0]} 权${horo.yearly.mutagen[1]} 科${horo.yearly.mutagen[2]} 忌${horo.yearly.mutagen[3]}`,
-      `- 流年关键宫位：流年官禄在${yrCareerIdx >= 0 ? `${chart.palaces[yrCareerIdx].earthlyBranch}宫(叠本命${chart.palaces[yrCareerIdx].name}，${fmtPalaceStarsWithBorrow(chart, yrCareerIdx)})` : "-"}；流年财帛在${yrWealthIdx >= 0 ? `${chart.palaces[yrWealthIdx].earthlyBranch}宫(叠本命${chart.palaces[yrWealthIdx].name}，${fmtPalaceStarsWithBorrow(chart, yrWealthIdx)})` : "-"}；流年夫妻在${yrSpouseIdx >= 0 ? `${chart.palaces[yrSpouseIdx].earthlyBranch}宫(叠本命${chart.palaces[yrSpouseIdx].name}，${fmtPalaceStarsWithBorrow(chart, yrSpouseIdx)})` : "-"}`,
-      `- 当月流月：${horo.monthly.heavenlyStem}${horo.monthly.earthlyBranch}（叠本命${chart.palaces[horo.monthly.index]?.name}）｜流月四化：禄${horo.monthly.mutagen[0]} 权${horo.monthly.mutagen[1]} 科${horo.monthly.mutagen[2]} 忌${horo.monthly.mutagen[3]}`,
-      ``,
-    );
-  }
-
-  lines.push(
     `【已起好确定性原盘 · 严禁重排或编造未列出的星曜】`,
     `命主：${chart.gender}命｜公历 ${chart.solarDate}（农历 ${chart.lunarDate} ${chart.shichen}）｜八字：${chart.bazi}`,
     `五行局：${chart.fiveElements}｜命主：${chart.soul}｜身主：${chart.body}${chart.trueSolar ? `｜已按${chart.input.cityName || "出生地"}真太阳时校准(${chart.trueSolar.totalOffsetMin >= 0 ? "+" : ""}${chart.trueSolar.totalOffsetMin}分)` : ""}`,
     `命宫[${ming.heavenlyStem}${ming.earthlyBranch}]飞星：${mingRays.map((r) => `化${r.mutagen}(${r.star})→${r.toPalaceName}`).join("；")}`,
-  );
+  ];
 
   if (patterns.length > 0) {
     lines.push(
@@ -600,24 +691,6 @@ export function buildMasterSystemContext(
         .slice(0, 6)
         .map((pt) => `${pt.name}[${pt.basis}${pt.source ? `；出处:${pt.source}` : ""}]`)
         .join(" ｜ ")}`,
-    );
-  }
-
-  const ziweiQuotes = matchZiweiClassics(chart, patterns, 2);
-  if (ziweiQuotes.length > 0) {
-    lines.push(
-      ``,
-      `【紫微原典匹配（真实公版古籍，需要引经据典时仅限引用以下原文并译为白话）】`,
-      ...ziweiQuotes.map((q) => `- ${q.book}·${q.chapter}（因${q.reason}）：${q.text}`),
-    );
-  }
-
-  const baziAnalysis = analyzeBaziFromChart(chart.bazi);
-  if (baziAnalysis) {
-    lines.push(
-      ``,
-      `【子平八字双盘合参（与紫微交叉印证：同向则笃定，分歧则如实点出张力）】`,
-      baziAnalysis.summaryBlock,
     );
   }
 
@@ -629,6 +702,61 @@ export function buildMasterSystemContext(
         `· ${x.name}[${x.heavenlyStem}${x.earthlyBranch}]${x.isBodyPalace ? "(身)" : ""}${x.isOriginalPalace ? "(来因)" : ""}(大限${x.decadal.range[0]}-${x.decadal.range[1]}): ${fmtPalaceStarsWithBorrow(chart, x.index)} | 辅煞:${x.minorStars.map((s) => `${s.name}${s.mutagen ? `[化${s.mutagen}]` : ""}`).join("、") || "无"}`,
     ),
   );
+
+  const ziweiQuotes = matchZiweiClassics(chart, patterns, 2);
+  if (ziweiQuotes.length > 0) {
+    lines.push(
+      ``,
+      `【紫微原典匹配（真实公版古籍，需要引经据典时仅限引用以下原文并译为白话）】`,
+      ...ziweiQuotes.map((q) => `- ${q.book}·${q.chapter}（因${q.reason}）：${q.text}`),
+    );
+  }
+
+  if (baziAnalysis) {
+    lines.push(
+      ``,
+      `【子平八字双盘合参（与紫微交叉印证：同向则笃定，分歧则如实点出张力）】`,
+      baziAnalysis.summaryBlock,
+    );
+    if (dayunSchedule) {
+      lines.push(
+        `八字十年大运（${dayunSchedule.direction}，约${dayunSchedule.startAge}虚岁起运）：` +
+          dayunSchedule.steps
+            .map((s) => `${s.ganZhi}(${s.startYear}-${s.endYear}/${s.startAge}-${s.endAge}岁,${s.stemTenGod})`)
+            .join(" → "),
+      );
+    }
+  }
+
+  // 第 3 段（动态后置区，不击穿前面 2000+ token 的静态 KV 缓存）：当前流年 + 本轮追问跨年/流月精确叠盘
+  if (horo) {
+    const curYear = Number(horo.targetDate.slice(0, 4)) || 2026;
+    const curDayun = findActiveDayun(dayunSchedule, curYear);
+    const curDayunLine = curDayun
+      ? `${curDayun.ganZhi}运（${curDayun.startYear}-${curDayun.endYear}，${curDayun.startAge}-${curDayun.endAge}虚岁，天干${curDayun.stemTenGod}/地支${curDayun.branchTenGod}）`
+      : undefined;
+    lines.push(
+      ``,
+      `【当前真实时间与流年锚点（严禁把今年错说成过去年份）】`,
+      `今天是 ${horo.targetDate}，今年是 ${curYear} 年（${horo.yearly.heavenlyStem}${horo.yearly.earthlyBranch}年），命主虚岁 ${horo.nominalAge} 岁。`,
+      formatHoroscopeBrief(chart, horo, "今年当前", true, curDayunLine),
+    );
+  }
+
+  if (extraHoroscopes && extraHoroscopes.length > 0) {
+    lines.push(
+      ``,
+      `【针对本次追问的跨年/流月精确叠盘（已确定性算准，严禁凭空猜测）】`,
+      ...extraHoroscopes.map((item) => {
+        const y = Number(item.horoscope.targetDate.slice(0, 4)) || 2026;
+        const dy = findActiveDayun(dayunSchedule, y);
+        const dyLine = dy
+          ? `${dy.ganZhi}运（${dy.startYear}-${dy.endYear}，天干${dy.stemTenGod}/地支${dy.branchTenGod}）`
+          : undefined;
+        return formatHoroscopeBrief(chart, item.horoscope, item.label, item.includeMonth, dyLine);
+      }),
+    );
+  }
 
   if (partnerContext) {
     lines.push(``, `【双方合盘参考数据（已自动完成双盘计算，请自然融入对话断事）】`, partnerContext);

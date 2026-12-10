@@ -103,10 +103,11 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
                 last_user = str(item.get("content") or "")
                 break
         classics_note = classics_rag.extract_classics_context(last_user, custom_system, limit=2)
+        # 严格保持 custom_system 静态前缀置顶，把每日变动的日期与按需古籍放在末尾，吃满 oMLX 8GB KV Prefix Cache
         sys_prompt = (
-            f"【当前真实日期】今天是 {today}（今年是 {today[:4]} 年）。严禁把今年说成过去的年份。\n"
-            "【身份与技术边界】你是「东方朔」，绝不自称「建联」或披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。\n\n"
-            + custom_system
+            custom_system
+            + f"\n\n【当前真实日期】今天是 {today}（今年是 {today[:4]} 年）。严禁把今年说成过去的年份。\n"
+            + "【身份与技术边界】你是「东方朔」，绝不自称「建联」或披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。"
             + (f"\n\n{classics_note}" if classics_note else "")
         )
     else:

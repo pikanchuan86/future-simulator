@@ -261,3 +261,122 @@ export function analyzeBaziFromChart(baziStr: string): BaziClassicAnalysis | nul
     summaryBlock: lines.join("\n"),
   };
 }
+
+const STEMS_10 = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+const BRANCHES_12 = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+
+// 12 个「节」（小寒、立春、惊蛰、清明、立夏、芒种、小暑、立秋、白露、寒露、立冬、大雪）
+// 采用寿星天文历 20/21 世纪常数公式（误差 ≤ 1 天，完全满足三天折一岁起运精度）
+const JIE_C_1900 = [6.11, 4.6295, 6.3826, 5.59, 6.318, 6.5, 7.928, 8.35, 8.44, 9.098, 8.218, 7.9];
+const JIE_C_2000 = [5.4055, 3.87, 5.63, 4.81, 5.52, 5.678, 7.108, 7.5, 7.646, 8.318, 7.438, 7.18];
+
+function jieDateUtcMs(year: number, month1To12: number): number {
+  const y = year % 100;
+  const c = year >= 2000 ? JIE_C_2000[month1To12 - 1] : JIE_C_1900[month1To12 - 1];
+  const leapAdjust =
+    month1To12 <= 2 ? Math.floor((y - 1) / 4) : Math.floor(y / 4);
+  const day = Math.floor(y * 0.2422 + c) - Math.max(0, leapAdjust);
+  return Date.UTC(year, month1To12 - 1, Math.max(1, Math.min(28, day)), 12, 0, 0);
+}
+
+export type BaziDayunStep = {
+  index: number;
+  ganZhi: string;
+  startAge: number; // 虚岁
+  endAge: number;
+  startYear: number;
+  endYear: number;
+  stemTenGod: string;
+  branchTenGod: string;
+};
+
+export type BaziDayunSchedule = {
+  direction: "顺排" | "逆排";
+  startAge: number; // 起运虚岁
+  steps: BaziDayunStep[];
+};
+
+/**
+ * 确定性排算子平八字起运年龄与八步十年大运（阳男阴女顺排，阴男阳女逆排；三天折一岁）。
+ */
+export function computeBaziDayun(
+  baziStr: string,
+  birthSolarDate: string,
+  gender: "男" | "女",
+): BaziDayunSchedule | null {
+  const parts = baziStr.trim().split(/\s+/).filter((p) => p.length === 2);
+  if (parts.length < 4) return null;
+  const [yearP, monthP, dayP] = parts;
+  const birthParts = birthSolarDate.split("-").map(Number);
+  if (birthParts.length !== 3 || birthParts.some((n) => !Number.isFinite(n))) return null;
+  const [by, bm, bd] = birthParts;
+
+  const yearStem = yearP[0];
+  const dayMaster = dayP[0];
+  const monthStemIdx = STEMS_10.indexOf(monthP[0]);
+  const monthBranchIdx = BRANCHES_12.indexOf(monthP[1]);
+  if (monthStemIdx < 0 || monthBranchIdx < 0) return null;
+
+  const isYangYear = STEM_YANG.has(yearStem);
+  const forward = (isYangYear && gender === "男") || (!isYangYear && gender === "女");
+
+  // 收集出生前后所有「节」时间戳，定位最近的前一节与后一节
+  const birthMs = Date.UTC(by, bm - 1, bd, 12, 0, 0);
+  const candidates: number[] = [];
+  for (const yr of [by - 1, by, by + 1]) {
+    for (let m = 1; m <= 12; m += 1) {
+      candidates.push(jieDateUtcMs(yr, m));
+    }
+  }
+  candidates.sort((a, b) => a - b);
+
+  let diffDays = 15;
+  if (forward) {
+    const nextJie = candidates.find((t) => t > birthMs);
+    if (nextJie) diffDays = (nextJie - birthMs) / 86_400_000;
+  } else {
+    const prevJie = [...candidates].reverse().find((t) => t <= birthMs);
+    if (prevJie) diffDays = (birthMs - prevJie) / 86_400_000;
+  }
+
+  // 传统「三天折一岁」，换算成虚岁（实岁 + 1）
+  const startAge = Math.max(1, Math.min(11, Math.round(diffDays / 3) + 1));
+  const stepDir = forward ? 1 : -1;
+
+  const steps: BaziDayunStep[] = [];
+  for (let i = 1; i <= 8; i += 1) {
+    const sIdx = (monthStemIdx + i * stepDir + 100) % 10;
+    const bIdx = (monthBranchIdx + i * stepDir + 120) % 12;
+    const stem = STEMS_10[sIdx];
+    const branch = BRANCHES_12[bIdx];
+    const sa = startAge + (i - 1) * 10;
+    const ea = sa + 9;
+    steps.push({
+      index: i,
+      ganZhi: `${stem}${branch}`,
+      startAge: sa,
+      endAge: ea,
+      startYear: by + sa - 1,
+      endYear: by + ea - 1,
+      stemTenGod: tenGod(dayMaster, stem),
+      branchTenGod: tenGod(dayMaster, BRANCH_MAIN_STEM[branch] ?? ""),
+    });
+  }
+
+  return {
+    direction: forward ? "顺排" : "逆排",
+    startAge,
+    steps,
+  };
+}
+
+export function findActiveDayun(
+  schedule: BaziDayunSchedule | null,
+  targetYear: number,
+): BaziDayunStep | null {
+  if (!schedule) return null;
+  return (
+    schedule.steps.find((s) => targetYear >= s.startYear && targetYear <= s.endYear) ??
+    (targetYear < schedule.steps[0].startYear ? schedule.steps[0] : schedule.steps[schedule.steps.length - 1])
+  );
+}

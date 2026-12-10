@@ -9,6 +9,7 @@ import {
   buildRectificationAiPrompt,
   buildSynastryAiPrompt,
   buildZiweiAiPrompt,
+  computeBaziDayun,
   computeFlyingRays,
   computeFullHoroscope,
   computeFullZiwei,
@@ -16,9 +17,12 @@ import {
   detectClassicPatterns,
   equationOfTimeMinutes,
   extractBirthFromConversation,
+  extractMentionedPeriods,
   extractVerdictQuote,
+  findActiveDayun,
   findCity,
   getYearGanzhiLabel,
+  MASTER_STATIC_SYSTEM_PREFIX,
   matchZiweiClassics,
   PALACE_GRID_POS,
   parseBirthFromText,
@@ -374,4 +378,48 @@ test("Layer 1+2 classics integration: 120 Qiongtong cells, strict 3-layer patter
   assert.equal(done.followUps.length, 3);
   assert.equal(done.followUps[0], "农历十月哪几周最适合谈薪？");
   assert.equal(done.followUps[1], "2027年跳槽和今年比哪个时机更稳？");
+});
+
+test("Bazi 10-year Dayun, arbitrary year/month horoscope lookup, and static KV cache prefix invariant", () => {
+  // 1992-03-22 女（壬申阳年女命 -> 逆排；月柱癸卯逆推 -> 壬寅、辛丑、庚子、己亥）
+  const dayun = computeBaziDayun("壬申 癸卯 丁酉 甲辰", "1992-03-22", "女");
+  assert.ok(dayun);
+  assert.equal(dayun.direction, "逆排");
+  assert.equal(dayun.steps.length, 8);
+  assert.equal(dayun.steps[0].ganZhi, "壬寅");
+  assert.equal(dayun.steps[1].ganZhi, "辛丑");
+  assert.equal(dayun.steps[2].ganZhi, "庚子");
+  assert.equal(dayun.steps[3].ganZhi, "己亥");
+
+  const active2026 = findActiveDayun(dayun, 2026);
+  assert.ok(active2026);
+  assert.equal(active2026.ganZhi, "庚子");
+
+  // 阳年男命 -> 顺排（癸卯顺推 -> 甲辰、乙巳）
+  const maleDayun = computeBaziDayun("壬申 癸卯 丁酉 甲辰", "1992-03-22", "男");
+  assert.ok(maleDayun);
+  assert.equal(maleDayun.direction, "顺排");
+  assert.equal(maleDayun.steps[0].ganZhi, "甲辰");
+
+  // 跨年/流月识别
+  const periods = extractMentionedPeriods("明年和后年哪个更适合跳槽？2027年5月怎么样？", "2026-12-10");
+  assert.ok(periods.some((p) => p.isoDate.startsWith("2027-05")));
+  assert.ok(periods.some((p) => p.isoDate.startsWith("2028-")));
+
+  // 静态前缀置顶不变式：不同命盘、不同跨年追问共享完全一致的开头前缀（命中 oMLX KV Prefix Cache）
+  const inp = { calendar: "solar" as const, date: "1992-03-22", hour: 8, minute: 0, gender: "女" as const, useTrueSolarTime: false };
+  const chart = computeFullZiwei(inp);
+  const horo2026 = computeFullHoroscope(inp, "2026-12-10", 12);
+  const horo2027 = computeFullHoroscope(inp, "2027-06-15", 12);
+  const sysBase = buildMasterSystemContext(chart, horo2026);
+  const sysExtra = buildMasterSystemContext(chart, horo2026, "", undefined, [
+    { label: "2027年", includeMonth: false, horoscope: horo2027 },
+  ]);
+  assert.ok(sysBase.startsWith(MASTER_STATIC_SYSTEM_PREFIX));
+  assert.ok(sysExtra.startsWith(MASTER_STATIC_SYSTEM_PREFIX));
+  // 同一用户不同轮次追问跨年，前面整段原盘+格局+八字大运完全逐字节一致
+  assert.ok(sysExtra.startsWith(sysBase));
+  assert.match(sysExtra, /针对本次追问的跨年\/流月精确叠盘/);
+  assert.match(sysExtra, /2027 丁未年/);
+  assert.match(sysExtra, /八字十年大运/);
 });

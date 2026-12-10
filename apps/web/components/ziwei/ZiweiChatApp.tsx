@@ -30,6 +30,7 @@ import {
   computeSynastry,
   detectClassicPatterns,
   extractBirthFromConversation,
+  extractMentionedPeriods,
   getYearGanzhiLabel,
   loadAstrolabeTheme,
   renderAstrolabePng,
@@ -37,6 +38,7 @@ import {
   saveAstrolabeTheme,
   splitMasterFollowUps,
   type AstrolabeTheme,
+  type ExtraHoroscopeEntry,
   type HoroscopeLayer,
   type ParsedBirthHint,
   type PartialBirthState,
@@ -473,12 +475,38 @@ export function ZiweiChatApp() {
       }
     }
 
+    // 确定性识别用户本轮提到的任意未来/过去年份或月份（如 2027年 / 明年开春 / 未来三年），<2ms 算好叠盘
+    let extraHoroscopes: ExtraHoroscopeEntry[] | undefined;
+    if (chartForPrompt && nextBirth) {
+      const periods = extractMentionedPeriods(q, targetDate);
+      if (periods.length > 0) {
+        const profInput = {
+          ...birthHintToInput(nextBirth),
+          schoolConfig: DEFAULT_SCHOOL_CONFIG,
+        };
+        extraHoroscopes = periods
+          .map((p) => {
+            try {
+              return {
+                label: p.label,
+                includeMonth: p.includeMonth,
+                horoscope: computeFullHoroscope(profInput, p.isoDate, 12),
+              };
+            } catch {
+              return null;
+            }
+          })
+          .filter((x): x is ExtraHoroscopeEntry => x !== null);
+      }
+    }
+
     const partialNote = !chartForPrompt ? describePartialBirth(extracted.partial) : "";
     const systemContext = buildMasterSystemContext(
       chartForPrompt,
       horoForPrompt,
       partialNote,
       partnerContext || undefined,
+      extraHoroscopes,
     );
 
     const userTurn: ChatTurn = {
