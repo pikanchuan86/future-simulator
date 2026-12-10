@@ -32,7 +32,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://jianlian.site"),
+  metadataBase: new URL("https://dongfangshuo.vercel.app"),
   title: {
     default: "东方朔",
     template: "%s · 东方朔",
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "东方朔",
     description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，紫微八字双盘合参讲透现实取舍。",
-    url: "https://jianlian.site",
+    url: "https://dongfangshuo.vercel.app",
     siteName: "东方朔",
     locale: "zh_CN",
     type: "website",

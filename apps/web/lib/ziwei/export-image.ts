@@ -356,7 +356,7 @@ export async function renderAstrolabePng(options: {
   ctx.fillStyle = isInk ? "#64748b" : "#78716c";
   ctx.font = `400 12.5px ${fontSans}`;
   ctx.fillText(
-    "东方朔（jianlian.site）｜确定性离线排盘 · 仅供个人探索与复盘参考",
+    "东方朔（dongfangshuo.vercel.app）｜确定性离线排盘 · 仅供个人探索与复盘参考",
     36,
     height - 32,
   );

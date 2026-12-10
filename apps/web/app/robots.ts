@@ -6,6 +6,6 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
     },
-    sitemap: "https://jianlian.site/sitemap.xml",
+    sitemap: "https://dongfangshuo.vercel.app/sitemap.xml",
   };
 }

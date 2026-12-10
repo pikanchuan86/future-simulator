@@ -4,13 +4,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
   return [
     {
-      url: "https://jianlian.site",
+      url: "https://dongfangshuo.vercel.app",
       lastModified: now,
       changeFrequency: "daily",
       priority: 1,
     },
     {
-      url: "https://jianlian.site/privacy",
+      url: "https://dongfangshuo.vercel.app/privacy",
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.5,

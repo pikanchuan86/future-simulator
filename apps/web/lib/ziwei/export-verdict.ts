@@ -203,7 +203,7 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
   ctx.textAlign = "center";
   ctx.fillStyle = textSub;
   ctx.font = '400 18px "PingFang SC", "Noto Sans SC", sans-serif';
-  ctx.fillText("坐堂观盘 · 谈人论事 · jianlian.site", W / 2, H - 96);
+  ctx.fillText("坐堂观盘 · 谈人论事 · dongfangshuo.vercel.app", W / 2, H - 96);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
