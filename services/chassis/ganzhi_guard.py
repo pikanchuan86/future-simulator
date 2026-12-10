@@ -84,6 +84,21 @@ _REL_DAYUN_TRANS_RE = re.compile(
     rf"(去年|今年|明年|后年)(\s*(?:正式)?(?:交入|交|换入|步入|进入|转入|开启|迎来|换到|换进)\s*)({_GZ})((?:十年)?大?运)"
 )
 
+# 4.5) 相对年份/公历年份 + 「XX运最后一年/第一年」，以及小节标题下的「今年是这步大运最后一年」
+_DAYUN_EDGE_LAST = r"最后一年|尾年|收官年|收尾年|收官之年|末年"
+_DAYUN_EDGE_FIRST = r"第一年|头一年|元年|起始年|开局年|开篇年"
+_DAYUN_EDGE_ALL = rf"{_DAYUN_EDGE_LAST}|{_DAYUN_EDGE_FIRST}"
+_REL_DAYUN_EDGE_RE = re.compile(
+    rf"(去年|今年|明年|后年)(\s*(?:是|为|正值|恰好是|刚好是|也是|就是)\s*(?:你|你的|您|您的|这步|该步)?\s*)({_GZ})((?:十年)?大?运(?:的|里的|中的)?)({_DAYUN_EDGE_ALL})"
+)
+_YEAR_DAYUN_EDGE_RE = re.compile(
+    rf"(?<![\d\-])((?:19|20)\d{{2}})(\s*年\s*(?:是|为|正值|恰好是|刚好是|也是|就是)\s*(?:你|你的|您|您的|这步|该步)?\s*)({_GZ})((?:十年)?大?运(?:的|里的|中的)?)({_DAYUN_EDGE_ALL})"
+)
+_REL_IMPLICIT_DAYUN_EDGE_RE = re.compile(
+    rf"(去年|今年|明年|后年)(\s*(?:是|为|正值|恰好是|刚好是|也是|就是)\s*(?:你|你的|您|您的)?\s*(?:这步|当前|此步|本步)?(?:大运|运)(?:的|里的|中的)?)({_DAYUN_EDGE_ALL})"
+)
+_SECTION_HEADING_YEAR_RE = re.compile(r"^#{1,4}[^\n]*?((?:19|20)\d{2})\s*年", re.MULTILINE)
+
 # 5) 天干 + (可选五行/连词) + 十神，例如「甲木食神」「己土正官」「甲为食神」「丙火是正财」
 # 负向后顾/前瞻排除两字干支柱（如「甲辰」后跟十神）以及「大运/流年」名后带括注
 _STEM_TENGOD_RE = re.compile(
@@ -196,6 +211,18 @@ def _inside_spans(pos: int, spans: list[tuple[int, int]]) -> bool:
     return any(s <= pos < e for s, e in spans)
 
 
+def _nearest_heading_year(text: str, pos: int) -> int | None:
+    """查找当前段落上方最近的 Markdown 小节标题中的公历年份（如 ### 2027年（丁未））。"""
+    last_year: int | None = None
+    for m in _SECTION_HEADING_YEAR_RE.finditer(text, 0, pos):
+        last_year = int(m.group(1))
+    return last_year
+
+
+def _is_last_edge(role_word: str) -> bool:
+    return bool(re.fullmatch(_DAYUN_EDGE_LAST, role_word))
+
+
 def _sentence_around(text: str, start: int, end: int) -> str:
     s = max(0, text.rfind("。", 0, start) + 1, text.rfind("\n", 0, start) + 1)
     e = len(text)
@@ -266,6 +293,7 @@ def verify_and_fix_ganzhi(
     updated = _REL_YEAR_GZ_RE.sub(_fix_rel_year_gz, updated)
 
     if dayun_steps:
+        dayun_bounds = {gz: (start_y, end_y) for gz, start_y, end_y in dayun_steps}
         dayun_start_map = {gz: start_y for gz, start_y, _ in dayun_steps}
 
         def _fix_year_dayun(m: re.Match[str]) -> str:
@@ -296,7 +324,6 @@ def verify_and_fix_ganzhi(
             stated_year = cur_year + _REL_OFFSETS[label]
             if real_start == stated_year:
                 return m.group(0)
-            # 仅当该大运确在近几年交接（防止误改远期回顾）时改为明确公历年份，彻底消除相对年份歧义
             if abs(real_start - stated_year) <= 3:
                 fixes.append(
                     {
@@ -311,6 +338,82 @@ def verify_and_fix_ganzhi(
             return m.group(0)
 
         updated = _REL_DAYUN_TRANS_RE.sub(_fix_rel_dayun_trans, updated)
+
+        # 相对年份 + 「XX大运最后一年/第一年」校验（含小节标题下误写「今年」的场景）
+        def _fix_rel_dayun_edge(m: re.Match[str]) -> str:
+            label, bridge, stated_gz, dy_word, edge = m.groups()
+            bounds = dayun_bounds.get(stated_gz)
+            if not bounds:
+                return m.group(0)
+            expected_year = bounds[1] if _is_last_edge(edge) else bounds[0]
+            stated_year = cur_year + _REL_OFFSETS[label]
+            if stated_year == expected_year:
+                return m.group(0)
+            fixes.append(
+                {
+                    "kind": "relative_dayun_edge",
+                    "label": label,
+                    "stated_year": stated_year,
+                    "dayun": stated_gz,
+                    "edge": edge,
+                    "expected_year": expected_year,
+                }
+            )
+            return f"{expected_year}年{bridge}{stated_gz}{dy_word}{edge}"
+
+        updated = _REL_DAYUN_EDGE_RE.sub(_fix_rel_dayun_edge, updated)
+
+        # 公历年份 + 「XX大运最后一年/第一年」校验（如「2026年是庚子大运最后一年」->「2027年是庚子大运最后一年」）
+        def _fix_year_dayun_edge(m: re.Match[str]) -> str:
+            stated_year = int(m.group(1))
+            bridge, stated_gz, dy_word, edge = m.group(2), m.group(3), m.group(4), m.group(5)
+            bounds = dayun_bounds.get(stated_gz)
+            if not bounds:
+                return m.group(0)
+            expected_year = bounds[1] if _is_last_edge(edge) else bounds[0]
+            if stated_year == expected_year or abs(stated_year - expected_year) > 3:
+                return m.group(0)
+            fixes.append(
+                {
+                    "kind": "year_dayun_edge",
+                    "stated_year": stated_year,
+                    "dayun": stated_gz,
+                    "edge": edge,
+                    "expected_year": expected_year,
+                }
+            )
+            return f"{expected_year}{bridge}{stated_gz}{dy_word}{edge}"
+
+        updated = _YEAR_DAYUN_EDGE_RE.sub(_fix_year_dayun_edge, updated)
+
+        # 小节标题下未写大运干支的「今年是这步大运最后一年/第一年」校验，消除跨年小节里的相对指代歧义
+        def _fix_implicit_dayun_edge(m: re.Match[str]) -> str:
+            label, bridge, edge = m.groups()
+            stated_year = cur_year + _REL_OFFSETS[label]
+            heading_year = _nearest_heading_year(updated, m.start())
+            ref_year = heading_year if heading_year is not None else stated_year
+            active_gz = active_dayun_for_year(dayun_steps, ref_year)
+            expected_year: int | None = None
+            if active_gz and active_gz in dayun_bounds:
+                bounds = dayun_bounds[active_gz]
+                expected_year = bounds[1] if _is_last_edge(edge) else bounds[0]
+            elif heading_year is not None and heading_year != stated_year:
+                expected_year = heading_year
+            if expected_year is None or stated_year == expected_year:
+                return m.group(0)
+            fixes.append(
+                {
+                    "kind": "implicit_dayun_edge",
+                    "label": label,
+                    "stated_year": stated_year,
+                    "heading_year": heading_year,
+                    "edge": edge,
+                    "expected_year": expected_year,
+                }
+            )
+            return f"{expected_year}年{bridge}{edge}"
+
+        updated = _REL_IMPLICIT_DAYUN_EDGE_RE.sub(_fix_implicit_dayun_edge, updated)
 
     # 十神配对确定性校验（按本盘日主核对天干/地支与十神，跳过引号内原典及合盘对方语境）
     if day_master:

@@ -66,6 +66,36 @@ class QuoteGuardTests(unittest.TestCase):
         self.assertEqual(fixes, [])
         self.assertEqual(verified, [])
 
+    def test_rejects_other_day_pillar_quote_dinghai_for_dingyou_chart(self):
+        # 复现真实跨日柱串引：命主为丁酉日甲辰时，即便原段同时含丁酉与丁亥，
+        # 引用丁亥日甲辰时专属的「申辰年月，大贵」也必须被硬门禁拦截
+        mixed_sys = (
+            "【子平八字双盘合参】\n"
+            "四柱：壬申 癸卯 丁酉 甲辰｜日主：丁火\n\n"
+            "【本机古籍原典参证】\n"
+            "- 《三命通会》·六丁日甲辰时断·丁酉日甲辰时：丁酉日甲辰时平，年月不见戌字，日主荣贵格。\n"
+            "- 《三命通会-原Agent全本》：丁酉日甲辰时平，年月不见戌字，日主荣贵格。"
+            "丁亥日甲辰时，日贵格，官禄得位，必当显达。申辰年月，大贵。"
+            "丁日时逢官印同，匙开财库见钱龙；只争运迟见钱龙，先暗后明之命。\n"
+        )
+        # 引用丁亥日的「申辰年月，大贵」-> 必须拦截
+        bad = '八字年柱带申辰，古籍讲"申辰年月，大贵"，今年大发。'
+        updated, verified, fixes = quote_guard.verify_and_fix_quotes(bad, mixed_sys)
+        self.assertNotIn('古籍讲"申辰年月，大贵"', updated)
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(fixes[0]["reason"], "wrong_day_pillar")
+        self.assertEqual(verified, [])
+
+        # 引用丁酉日自己的「年月不见戌字，日主荣贵格」与六日共用总诗「只争运迟见钱龙，先暗后明之命」-> 必须放行
+        good = (
+            '《三命通会》讲「年月不见戌字，日主荣贵格」，'
+            '后文总诗又说「只争运迟见钱龙，先暗后明之命」。'
+        )
+        kept, ok_verified, ok_fixes = quote_guard.verify_and_fix_quotes(good, mixed_sys)
+        self.assertEqual(kept, good)
+        self.assertEqual(ok_fixes, [])
+        self.assertEqual(len(ok_verified), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

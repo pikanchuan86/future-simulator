@@ -87,6 +87,29 @@ class GanzhiGuardTests(unittest.TestCase):
         self.assertEqual(kept, raw)
         self.assertEqual(fixes, [])
 
+    def test_fixes_dayun_first_and_last_year_including_under_section_heading(self):
+        # 复现真实线上场景：2026 年里在 ### 2027年（丁未）小节下顺嘴写了「今年是你庚子大运的最后一年」
+        # 以及「今年是这步大运最后一年」「明年是己亥大运第一年」「2026年是庚子大运最后一年」
+        raw = (
+            "### 2027年（丁未）：末运冲刺\n\n"
+            "今年是你庚子大运的最后一年，职场压力本就大。\n"
+            "今年是这步大运最后一年，别急着裸辞。\n\n"
+            "### 2028年（戊申）：换轨开局\n\n"
+            "明年是己亥大运第一年，节奏顺很多。2026年是庚子大运最后一年这种说法不对。"
+        )
+        fixed, fixes = ganzhi_guard.verify_and_fix_ganzhi(raw, SAMPLE_SYS)
+        self.assertIn("2027年是你庚子大运的最后一年", fixed)
+        self.assertIn("2027年是这步大运最后一年", fixed)
+        self.assertIn("2028年是己亥大运第一年", fixed)
+        self.assertIn("2027年是庚子大运最后一年", fixed)
+        self.assertEqual(len(fixes), 4)
+
+        # 正确说法（2026语境下：明年=2027 是庚子最后一年，后年=2028 是己亥第一年）不应误改
+        accurate = "明年是你庚子大运的最后一年，后年是己亥大运的第一年。"
+        kept, no_fixes = ganzhi_guard.verify_and_fix_ganzhi(accurate, SAMPLE_SYS)
+        self.assertEqual(kept, accurate)
+        self.assertEqual(no_fixes, [])
+
 
 if __name__ == "__main__":
     unittest.main()

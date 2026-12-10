@@ -57,6 +57,13 @@ def normalize_zh(text: str) -> str:
     return (text or "").translate(_T2S_MAP)
 
 
+_GZ = r"[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]"
+_DAY_HOUR_RE = re.compile(rf"({_GZ})日({_GZ})时")
+_DAY_HOUR_START_RE = re.compile(rf"^({_GZ})日({_GZ})时")
+# 日时断末尾六日共用总诗/西江月起句（用于把第 6 条单日柱与末尾通用总诗干净分开）
+_CLOSING_POEM_RE = re.compile(
+    r"(?<=。)(?=(?:[甲乙丙丁戊己庚辛壬癸]日(?:时逢|时临|[子丑寅卯辰巳午未申酉戌亥]时)|[子丑寅卯辰巳午未申酉戌亥]时[甲乙丙丁戊己庚辛壬癸]日|诗曰|西江月))"
+)
 _CJK_GAP_RE = re.compile(r"(?<=[\u4e00-\u9fff，。；：！？、（）「」『』])\s+(?=[\u4e00-\u9fff，。；：！？、（）「」『』])")
 
 
@@ -131,6 +138,67 @@ def _cjk_bigrams(text: str) -> str:
     return " ".join(tokens)
 
 
+def _split_day_hour_entries(text: str, heading: str) -> list[tuple[str, str, str, str]]:
+    """把《三命通会》等「六X日XX时断」多日柱并排段落按单日柱拆成独立条目。
+
+    返回 [(chunk_text, chunk_heading, day_pillar, hour_pillar), ...]。
+    非日时断段落原样返回 [(text, heading, "", "")]。
+    """
+    matches = list(_DAY_HOUR_RE.finditer(text))
+    if not matches:
+        return [(text, heading, "", "")]
+
+    # 判断是否为单条或成组日时断（标题含「时断」、行首即为 XX日YY时、或同段内含 >=2 条同日干同时柱的日时断）
+    is_table_heading = "时断" in (heading or "")
+    starts_with_dh = matches[0].start() == 0
+    # 统计同一 (日干, 时柱) 下出现多少个不同日柱
+    group_days: dict[tuple[str, str], set[str]] = {}
+    for m in matches:
+        dp, hp = m.group(1), m.group(2)
+        group_days.setdefault((dp[0], hp), set()).add(dp)
+    has_multi_pillar_group = any(len(ds) >= 2 for ds in group_days.values())
+
+    if not (is_table_heading or starts_with_dh or has_multi_pillar_group):
+        return [(text, heading, "", "")]
+
+    entries: list[tuple[str, str, str, str]] = []
+    # 段首位于第一条 XX日YY时 之前的总论/总诗（六日共用）
+    if matches[0].start() > 0:
+        intro = text[: matches[0].start()].strip()
+        if len(intro) >= 16:
+            entries.append((intro, heading, "", ""))
+
+    for i, m in enumerate(matches):
+        dp, hp = m.group(1), m.group(2)
+        start = m.start()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        seg = text[start:end].strip()
+        if not seg:
+            continue
+
+        # 如果是本组最后一条单日柱，把紧跟其后的「六日共用总诗/西江月」拆出为通用条目
+        closing_poem = ""
+        if i == len(matches) - 1:
+            pm = _CLOSING_POEM_RE.search(seg)
+            if pm and pm.start() >= 12:
+                closing_poem = seg[pm.start() :].strip()
+                seg = seg[: pm.start()].strip()
+
+        dh_label = f"{dp}日{hp}时"
+        sub_heading = (
+            heading
+            if dh_label in (heading or "")
+            else (f"{heading}·{dh_label}" if heading else dh_label)
+        )
+        if len(seg) >= 10:
+            entries.append((seg, sub_heading, dp, hp))
+        if len(closing_poem) >= 16:
+            poem_heading = f"{heading}·总诗" if heading else f"{dp[0]}日{hp}时总诗"
+            entries.append((closing_poem, poem_heading, "", ""))
+
+    return entries or [(text, heading, "", "")]
+
+
 def build_classics_db(
     source_dir: str | Path | list[str | Path],
     db_path: str | Path,
@@ -158,10 +226,13 @@ def build_classics_db(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             book TEXT NOT NULL,
             heading TEXT NOT NULL,
-            text TEXT NOT NULL
+            text TEXT NOT NULL,
+            day_pillar TEXT NOT NULL DEFAULT '',
+            hour_pillar TEXT NOT NULL DEFAULT ''
         )
         """
     )
+    conn.execute("CREATE INDEX idx_passages_day_hour ON passages (day_pillar, hour_pillar)")
     conn.execute(
         """
         CREATE VIRTUAL TABLE passages_fts USING fts5(
@@ -180,7 +251,6 @@ def build_classics_db(
         if not md.name.startswith(_ALLOWED_BOOK_PREFIXES):
             continue
         book_name = md.stem
-        # 优先保留结构清晰的维基文库正本；双源版本注明书名，避免重复完全一致段落
         raw = md.read_text(encoding="utf-8", errors="replace")
         books_indexed += 1
         cur_heading = ""
@@ -192,21 +262,23 @@ def build_classics_db(
                 return
             joined = _clean_passage("".join(buf))
             buf.clear()
-            if len(joined) < 20:
+            if len(joined) < 12:
                 return
-            for chunk in _split_sentence_chunks(joined, max_len=280):
-                if len(chunk) < 16:
-                    continue
-                cur = conn.execute(
-                    "INSERT INTO passages (book, heading, text) VALUES (?, ?, ?)",
-                    (book_name, cur_heading, chunk),
-                )
-                rowid = cur.lastrowid
-                conn.execute(
-                    "INSERT INTO passages_fts (rowid, book_tok, body_tok) VALUES (?, ?, ?)",
-                    (rowid, _cjk_bigrams(book_name), _cjk_bigrams(cur_heading + " " + chunk)),
-                )
-                passages_indexed += 1
+            for entry_text, entry_heading, dp, hp in _split_day_hour_entries(joined, cur_heading):
+                min_len = 10 if dp else 16
+                for chunk in _split_sentence_chunks(entry_text, max_len=280):
+                    if len(chunk) < min_len:
+                        continue
+                    cur = conn.execute(
+                        "INSERT INTO passages (book, heading, text, day_pillar, hour_pillar) VALUES (?, ?, ?, ?, ?)",
+                        (book_name, entry_heading, chunk, dp, hp),
+                    )
+                    rowid = cur.lastrowid
+                    conn.execute(
+                        "INSERT INTO passages_fts (rowid, book_tok, body_tok) VALUES (?, ?, ?)",
+                        (rowid, _cjk_bigrams(book_name), _cjk_bigrams(entry_heading + " " + chunk)),
+                    )
+                    passages_indexed += 1
 
         for line in raw.splitlines():
             s = line.strip()
@@ -217,9 +289,12 @@ def build_classics_db(
                 flush_buf()
                 cur_heading = _clean_passage(s.strip("#= "))[:48]
                 continue
+            # 遇到新的单日柱起行（如「丁酉日甲辰时…」）先刷新前一条，确保单日柱天然独立
+            if buf and _DAY_HOUR_START_RE.match(s):
+                flush_buf()
             buf.append(s)
-            # 仅在完整句末且段落较长时刷新，绝不在未结束的诗诀/句子中间切断
-            if sum(len(x) for x in buf) >= 260 and s[-1] in "。！？":
+            # 仅在完整句末且段落较长、且非尚未收束的日时断块时刷新
+            if sum(len(x) for x in buf) >= 260 and s[-1] in "。！？" and "时断" not in cur_heading:
                 flush_buf()
         flush_buf()
 
@@ -236,10 +311,66 @@ def _db_path() -> Path | None:
     return p if p.is_file() else None
 
 
+def _has_pillar_columns(conn: sqlite3.Connection) -> bool:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(passages)").fetchall()}
+    return "day_pillar" in cols and "hour_pillar" in cols
+
+
+def lookup_day_hour_passages(
+    day_pillar: str,
+    hour_pillar: str,
+    *,
+    limit: int = 1,
+    db_path: str | Path | None = None,
+) -> list[dict[str, str]]:
+    """按命主精确日柱+时柱直查独立日时断条目（绝不混入其他日柱）。"""
+    path = Path(db_path) if db_path else _db_path()
+    if not path or not path.is_file() or not day_pillar or not hour_pillar:
+        return []
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=0.5)
+        if not _has_pillar_columns(conn):
+            conn.close()
+            return []
+        rows = conn.execute(
+            """
+            SELECT book, heading, text, day_pillar, hour_pillar
+            FROM passages
+            WHERE day_pillar = ? AND hour_pillar = ?
+            ORDER BY CASE WHEN book = '三命通会' THEN 0 ELSE 1 END, id ASC
+            LIMIT ?
+            """,
+            (day_pillar, hour_pillar, limit * 3),
+        ).fetchall()
+        conn.close()
+    except Exception:
+        return []
+
+    hits: list[dict[str, str]] = []
+    seen_prefix: set[str] = set()
+    for book, heading, text, dp, hp in rows:
+        sig = text[:28]
+        if sig in seen_prefix:
+            continue
+        seen_prefix.add(sig)
+        hits.append({
+            "book": book,
+            "heading": heading,
+            "text": _trim_complete_sentences(text, max_len=260),
+            "day_pillar": dp,
+            "hour_pillar": hp,
+        })
+        if len(hits) >= limit:
+            break
+    return hits
+
+
 def search_classics(
     terms: list[str],
     *,
     book_hint: str = "",
+    day_pillar: str = "",
+    hour_pillar: str = "",
     limit: int = 3,
     db_path: str | Path | None = None,
 ) -> list[dict[str, str]]:
@@ -268,24 +399,56 @@ def search_classics(
 
     try:
         conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=0.5)
-        rows = conn.execute(
-            """
-            SELECT p.book, p.heading, p.text
-            FROM passages_fts f
-            JOIN passages p ON p.id = f.rowid
-            WHERE passages_fts MATCH ?
-            ORDER BY bm25(passages_fts)
-            LIMIT ?
-            """,
-            (fts_query, limit * 3),
-        ).fetchall()
+        has_pillars = _has_pillar_columns(conn)
+        if has_pillars and day_pillar:
+            if hour_pillar:
+                rows = conn.execute(
+                    """
+                    SELECT p.book, p.heading, p.text, p.day_pillar, p.hour_pillar
+                    FROM passages_fts f
+                    JOIN passages p ON p.id = f.rowid
+                    WHERE passages_fts MATCH ?
+                      AND (p.day_pillar = '' OR (p.day_pillar = ? AND (p.hour_pillar = '' OR p.hour_pillar = ?)))
+                    ORDER BY bm25(passages_fts)
+                    LIMIT ?
+                    """,
+                    (fts_query, day_pillar, hour_pillar, limit * 4),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT p.book, p.heading, p.text, p.day_pillar, p.hour_pillar
+                    FROM passages_fts f
+                    JOIN passages p ON p.id = f.rowid
+                    WHERE passages_fts MATCH ?
+                      AND (p.day_pillar = '' OR p.day_pillar = ?)
+                    ORDER BY bm25(passages_fts)
+                    LIMIT ?
+                    """,
+                    (fts_query, day_pillar, limit * 4),
+                ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT p.book, p.heading, p.text
+                FROM passages_fts f
+                JOIN passages p ON p.id = f.rowid
+                WHERE passages_fts MATCH ?
+                ORDER BY bm25(passages_fts)
+                LIMIT ?
+                """,
+                (fts_query, limit * 4),
+            ).fetchall()
         conn.close()
     except Exception:
         return []
 
     hits: list[dict[str, str]] = []
     seen_prefix: set[str] = set()
-    for book, heading, text in rows:
+    for row in rows:
+        book, heading, text = row[0], row[1], row[2]
+        dp = row[3] if len(row) > 3 else ""
+        hp = row[4] if len(row) > 4 else ""
         sig = text[:32]
         if sig in seen_prefix:
             continue
@@ -294,6 +457,8 @@ def search_classics(
             "book": book,
             "heading": heading,
             "text": _trim_complete_sentences(text, max_len=260),
+            "day_pillar": dp,
+            "hour_pillar": hp,
         })
         if len(hits) >= limit:
             break
@@ -323,7 +488,9 @@ def extract_classics_context(
         if w not in terms:
             terms.append(w)
 
-    # 2) 从已起盘的四柱中提取日时断（如「丁酉日甲辰时」）与日柱（如「丁酉日」）去《三命通会》/《渊海子平》精准查原文
+    # 2) 从已起盘的四柱中提取命主精确日柱与时柱
+    day_pillar = ""
+    hour_pillar = ""
     bazi_m = _BAZI_IN_SYS_RE.search(system_text or "")
     if bazi_m:
         day_pillar = bazi_m.group(3)
@@ -351,10 +518,42 @@ def extract_classics_context(
             terms.append(dp_m.group(1))
 
     hits: list[dict[str, str]] = []
+    seen_sigs: set[str] = set()
+
+    # 优先精确直查命主本日柱+本时辰独立日时断（绝不召回其他日柱）
+    if day_pillar and hour_pillar and not book_hint:
+        for h in lookup_day_hour_passages(day_pillar, hour_pillar, limit=1, db_path=path):
+            sig = h["text"][:32]
+            if sig not in seen_sigs:
+                seen_sigs.add(sig)
+                hits.append(h)
+
+    remain = max(1, limit - len(hits))
     if terms:
-        hits = search_classics(terms, book_hint=book_hint, limit=limit, db_path=path)
-    if not hits and book_hint:
-        hits = search_classics(terms, book_hint="", limit=limit, db_path=path)
+        search_hits = search_classics(
+            terms,
+            book_hint=book_hint,
+            day_pillar=day_pillar,
+            hour_pillar=hour_pillar,
+            limit=remain + 1,
+            db_path=path,
+        )
+        if not search_hits and book_hint:
+            search_hits = search_classics(
+                terms,
+                book_hint="",
+                day_pillar=day_pillar,
+                hour_pillar=hour_pillar,
+                limit=remain + 1,
+                db_path=path,
+            )
+        for h in search_hits:
+            if len(hits) >= limit:
+                break
+            sig = h["text"][:32]
+            if sig not in seen_sigs:
+                seen_sigs.add(sig)
+                hits.append(h)
 
     # 4) 已起紫微盘时，按命宫主星（空宫取所借对宫主星）从《紫微斗数全书》真本补 1 条原文参证；
     #    库里没有该书（旧库）时自然返回空，不影响八字参证。

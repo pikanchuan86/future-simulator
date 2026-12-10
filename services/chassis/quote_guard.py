@@ -39,16 +39,28 @@ _BOOK_CITATION_RE = re.compile(
 
 # 书名与引号之间的引语连接词检测（避免把同句后半段普通比喻如「说明你天生有『库里存粮』」误判为古籍引文）
 _CITATION_BRIDGE_RE = re.compile(r"(?:^\s*[：:—\-]*\s*$|云|曰|讲|写道|提到|指出|原话|原文|歌|诗|赋|所言|说(?!明)|称|载|：|:|——)")
-# 模式 2：泛称「古书云 / 古诀说 / 古籍原话」+ 引号，如「古书云「府相朝垣千钟食禄」」
+# 模式 2：泛称「古书云 / 古诀说 / 古籍原话 / 总诗」+ 引号，如「古书云「府相朝垣千钟食禄」」
 _GENERIC_ANCIENT_RE = re.compile(
-    rf"(?:古书|古籍|古诀|古云|古人云|古法云|原典|原文|原话)(?:中|里)?(?:云|说|讲|曰|有言|提到|指出|载|写道|是)?[：:\s—\-]*{_QUOTED_CORE}"
+    rf"(?:古书|古籍|古诀|古云|古人云|古法云|古诗|总诗|原典|原文|原话)(?:中|里)?(?:又)?(?:云|说|讲|曰|有言|提到|指出|载|写道|是)?[：:\s—\-]*{_QUOTED_CORE}"
 )
 
 # 解析系统提示词里的真实公版原文段落（显式排除【紫微要义参考】与系统人设示例）
 _RAG_SECTION_RE = re.compile(r"【本机古籍原典参证[^\n]*】\n([\s\S]*?)(?=\n\n【|\Z)")
-_RAG_BULLET_RE = re.compile(r"^-\s*《([^》]+)》(?:·[^：:]{0,60})?[：:]\s*(.+)$", re.MULTILINE)
+_RAG_BULLET_RE = re.compile(r"^-\s*《([^》]+)》(?:·([^：:]{0,60}))?[：:]\s*(.+)$", re.MULTILINE)
 _BAZI_SECTION_RE = re.compile(r"【子平八字双盘合参[^\n]*】\n([\s\S]*?)(?=\n\n【|\Z)")
 _BAZI_CLASSIC_LINE_RE = re.compile(r"^《(滴天髓|穷通宝鉴)》[^：:]{0,24}[：:]\s*(.+)$", re.MULTILINE)
+
+_GZ = r"[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]"
+_SYS_FOUR_PILLARS_RE = re.compile(rf"四柱：({_GZ})\s+({_GZ})\s+({_GZ})\s+({_GZ})")
+_DH_MARKER_RE = re.compile(rf"({_GZ})日({_GZ})时")
+_CLOSING_POEM_RESET_RE = re.compile(
+    r"(?:[甲乙丙丁戊己庚辛壬癸]日(?:时逢|时临|[子丑寅卯辰巳午未申酉戌亥]时)|[子丑寅卯辰巳午未申酉戌亥]时[甲乙丙丁戊己庚辛壬癸]日|诗曰|西江月)"
+)
+
+
+def extract_user_day_hour(system_context: str) -> tuple[str, str]:
+    m = _SYS_FOUR_PILLARS_RE.search(system_context or "")
+    return (m.group(3), m.group(4)) if m else ("", "")
 
 
 def normalize_for_match(text: str) -> str:
@@ -74,9 +86,10 @@ def extract_authorized_passages(system_context: str) -> list[dict[str, str]]:
     if rag_m:
         for m in _RAG_BULLET_RE.finditer(rag_m.group(1)):
             book = m.group(1).strip()
-            raw = m.group(2).strip()
+            heading = (m.group(2) or "").strip()
+            raw = m.group(3).strip()
             if raw:
-                passages.append({"book": book, "text": raw, "norm": normalize_for_match(raw)})
+                passages.append({"book": book, "heading": heading, "text": raw, "norm": normalize_for_match(raw)})
 
     return passages
 
@@ -95,12 +108,45 @@ def _book_matches(stated_book: str, source_book: str) -> bool:
     return False
 
 
+def _belongs_to_other_day_pillar(
+    nq: str,
+    passage: dict[str, str],
+    user_day: str,
+    user_hour: str,
+) -> bool:
+    """判断命中的日时断子串是否属于其他日柱（如命主丁酉日甲辰时却引用了丁亥日甲辰时的「申辰年月，大贵」）。"""
+    if not user_day:
+        return False
+    for qm in _DH_MARKER_RE.finditer(nq):
+        if qm.group(1) != user_day or (user_hour and qm.group(2) != user_hour):
+            return True
+    heading = passage.get("heading", "")
+    hm = _DH_MARKER_RE.search(heading)
+    if hm and (hm.group(1) != user_day or (user_hour and hm.group(2) != user_hour)):
+        return True
+    norm_text = passage["norm"]
+    idx = norm_text.find(nq)
+    if idx >= 0:
+        prefix = norm_text[: idx + len(nq)]
+        dh_hits = list(_DH_MARKER_RE.finditer(prefix))
+        if dh_hits:
+            last_dh = dh_hits[-1]
+            dp, hp = last_dh.group(1), last_dh.group(2)
+            between = prefix[last_dh.end() : idx]
+            if not _CLOSING_POEM_RESET_RE.search(between):
+                if dp != user_day or (user_hour and hp != user_hour):
+                    return True
+    return False
+
+
 def _match_quote_in_sources(
     quote: str,
     stated_book: str | None,
     passages: list[dict[str, str]],
+    user_day: str = "",
+    user_hour: str = "",
 ) -> tuple[bool, str]:
-    """检查引文是否为本轮已授权古籍原文的连续子串。"""
+    """检查引文是否为本轮已授权古籍原文的连续子串，且未串用其他日柱的日时断。"""
     nq = normalize_for_match(quote)
     if len(nq) < 4:
         return True, "too_short"
@@ -108,12 +154,18 @@ def _match_quote_in_sources(
         return False, "no_authorized_sources"
 
     matched_any_book = False
+    matched_wrong_pillar = False
     for p in passages:
         if nq in p["norm"]:
+            if _belongs_to_other_day_pillar(nq, p, user_day, user_hour):
+                matched_wrong_pillar = True
+                continue
             matched_any_book = True
             if not stated_book or _book_matches(stated_book, p["book"]):
                 return True, p["book"]
 
+    if matched_wrong_pillar and not matched_any_book:
+        return False, "wrong_day_pillar"
     if matched_any_book:
         return False, "book_mismatch"
     return False, "not_verbatim_in_sources"
@@ -148,6 +200,7 @@ def verify_and_fix_quotes(
         return text, [], []
 
     passages = extract_authorized_passages(system_context)
+    user_day, user_hour = extract_user_day_hour(system_context)
     verified: list[dict[str, str]] = []
     fixes: list[dict[str, str]] = []
 
@@ -159,7 +212,7 @@ def verify_and_fix_quotes(
         if not _CITATION_BRIDGE_RE.search(bridge):
             return m.group(0)
         quote = _extract_quote_text(m, 3)
-        ok, info = _match_quote_in_sources(quote, book, passages)
+        ok, info = _match_quote_in_sources(quote, book, passages, user_day=user_day, user_hour=user_hour)
         if ok:
             verified.append({"book": book, "matched_source": info, "quote": quote})
             verified_spans.append((m.start(), m.end()))
@@ -174,7 +227,7 @@ def verify_and_fix_quotes(
         if any(s <= m.start() < e for s, e in verified_spans):
             return m.group(0)
         quote = _extract_quote_text(m, 1)
-        ok, info = _match_quote_in_sources(quote, None, passages)
+        ok, info = _match_quote_in_sources(quote, None, passages, user_day=user_day, user_hour=user_hour)
         if ok:
             verified.append({"book": "古籍原典", "matched_source": info, "quote": quote})
             return m.group(0)

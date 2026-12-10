@@ -123,6 +123,40 @@ class ZiweiQuanshuRagTests(unittest.TestCase):
             self.assertIn("廉贞贪狼", ctx)
             self.assertIn("逐字照抄", ctx)
 
+    def test_day_hour_split_isolates_dingyou_from_dinghai(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / "lib"
+            lib.mkdir()
+            (lib / "三命通会.md").write_text(
+                "==六丁日甲辰时断==\n\n"
+                "丁酉日甲辰时平，年月不见戌字，日主荣贵格。春生，南运，贵；北运，大贵。\n"
+                "丁亥日甲辰时，日贵格，官禄得位，必当显达。申辰年月，大贵。午月，东北运；辰月，北方运，俱贵。\n"
+                "丁日时逢官印同，匙开财库见钱龙；支干四柱无刑破，运至方称富贵翁。\n",
+                encoding="utf-8",
+            )
+            db = Path(tmp) / "classics.db"
+            classics_rag.build_classics_db(lib, db)
+
+            # 命主丁酉日甲辰时：只取丁酉日甲辰时与通用总诗，绝不召回丁亥日的「申辰年月，大贵」
+            ctx = classics_rag.extract_classics_context(
+                "2027和2028换工作怎么样？",
+                "四柱：壬申 癸卯 丁酉 甲辰",
+                db_path=db,
+            )
+            self.assertIn("丁酉日甲辰时平", ctx)
+            self.assertNotIn("丁亥日甲辰时", ctx)
+            self.assertNotIn("申辰年月，大贵", ctx)
+
+            # 命主丁亥日甲辰时：才召回丁亥日甲辰时条目
+            ctx_hai = classics_rag.extract_classics_context(
+                "2027和2028换工作怎么样？",
+                "四柱：壬申 癸卯 丁亥 甲辰",
+                db_path=db,
+            )
+            self.assertIn("丁亥日甲辰时", ctx_hai)
+            self.assertIn("申辰年月，大贵", ctx_hai)
+            self.assertNotIn("丁酉日甲辰时平", ctx_hai)
+
     def test_no_ming_line_keeps_old_behaviour(self):
         with tempfile.TemporaryDirectory() as tmp:
             lib = Path(tmp) / "lib"
