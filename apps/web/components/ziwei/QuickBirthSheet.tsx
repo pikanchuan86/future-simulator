@@ -1,8 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import { X } from "lucide-react";
 import { CITY_PRESETS, type Gender, type ParsedBirthHint } from "@/lib/ziwei";
+import { GlassTabs } from "@/components/liquid-glass";
+import { GlassDateReel } from "@/components/liquid-glass/glass-date-reel";
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from "@/components/liquid-glass/glass-dialog";
 
 type Props = {
   open: boolean;
@@ -28,8 +37,18 @@ const SHICHEN_OPTIONS: { label: string; hour: number }[] = [
   { label: "晚子 (23-24)", hour: 23 },
 ];
 
+const GENDER_TABS = [
+  { value: "女" as const, label: "女命" },
+  { value: "男" as const, label: "男命" },
+];
+
+const CALENDAR_TABS = [
+  { value: "solar" as const, label: "公历" },
+  { value: "lunar" as const, label: "农历" },
+];
+
 /**
- * 极简「报生辰」底抽屉：绝不出现在首页，仅在大师询问生辰或侧栏修改资料时轻唤出。
+ * 极简液态玻璃「报生辰」弹层：绝不出现在首页，仅在大师询问生辰或侧栏修改资料时轻唤出。
  */
 export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Props) {
   const [calendar, setCalendar] = useState<"solar" | "lunar">(initial?.calendar ?? "solar");
@@ -37,8 +56,6 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
   const [hour, setHour] = useState<number>(initial?.hour ?? 8);
   const [gender, setGender] = useState<Gender>(initial?.gender ?? "女");
   const [cityName, setCityName] = useState<string>(initial?.cityName ?? "");
-
-  if (!open) return null;
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,156 +78,133 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0B141B]/50 backdrop-blur-[3px] sm:p-4"
-      onClick={onClose}
+    <GlassDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
     >
-      <form
-        onSubmit={handleConfirm}
-        onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-[420px] rounded-t-3xl sm:rounded-2xl border px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl space-y-4 ${
-          isInk
-            ? "border-white/10 bg-[#121A22] text-slate-100"
-            : "border-[#DCE4EE] bg-white text-[#16202C]"
-        }`}
+      <GlassDialogContent
+        dim={isInk ? 0.45 : 0.28}
+        tint={isInk ? 0.64 : 0.72}
+        blur={12}
+        className="w-[min(26.5rem,calc(100%-1.5rem))] gap-3.5"
       >
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-[16px] font-semibold">报一下生辰</h3>
-            <p className="text-[12px] opacity-60 mt-0.5">只存在你本机，不上传任何账号</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭"
-            className="rounded-lg p-1.5 opacity-60 hover:opacity-100 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <GlassDialogTitle className="font-display text-[17px] font-semibold tracking-tight">
+          报一下生辰
+        </GlassDialogTitle>
+        <GlassDialogDescription className="text-[12.5px]">
+          只存在你本机，不上传任何账号
+        </GlassDialogDescription>
 
-        <div className="grid grid-cols-2 gap-2.5 text-[13px]">
-          <div
-            className={`flex rounded-xl border p-1 ${
-              isInk ? "border-white/10 bg-[#0D1318]" : "border-[#DCE4EE] bg-[#F4F7FA]"
-            }`}
-          >
-            {(["女", "男"] as const).map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => setGender(g)}
-                className={`flex-1 rounded-lg py-1.5 font-medium cursor-pointer transition ${
-                  gender === g
-                    ? isInk
-                      ? "bg-[#56C2C7] text-[#0B141A]"
-                      : "bg-[#147D83] text-white shadow-xs"
-                    : "opacity-65"
-                }`}
-              >
-                {g}命
-              </button>
-            ))}
+        <form onSubmit={handleConfirm} className="min-h-0 overflow-y-auto space-y-3.5 pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <GlassTabs
+              aria-label="命造性别"
+              size="sm"
+              value={gender}
+              onValueChange={setGender}
+              options={GENDER_TABS}
+              highlightClassName={isInk ? "bg-[#1C333B]" : "bg-white shadow-xs"}
+            />
+            <GlassTabs
+              aria-label="历法选择"
+              size="sm"
+              value={calendar}
+              onValueChange={setCalendar}
+              options={CALENDAR_TABS}
+              highlightClassName={isInk ? "bg-[#1C333B]" : "bg-white shadow-xs"}
+            />
           </div>
 
-          <div
-            className={`flex rounded-xl border p-1 ${
-              isInk ? "border-white/10 bg-[#0D1318]" : "border-[#DCE4EE] bg-[#F4F7FA]"
-            }`}
-          >
-            {(
-              [
-                ["solar", "公历"],
-                ["lunar", "农历"],
-              ] as const
-            ).map(([c, label]) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCalendar(c)}
-                className={`flex-1 rounded-lg py-1.5 font-medium cursor-pointer transition ${
-                  calendar === c
-                    ? isInk
-                      ? "bg-white/12 text-slate-100"
-                      : "bg-white text-[#16202C] shadow-xs"
-                    : "opacity-65"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <label className="block space-y-1.5">
-          <span className="text-[12px] opacity-65">出生日期</span>
-          <input
-            type="date"
-            required
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className={`w-full rounded-xl border px-3.5 py-2.5 text-[14px] outline-none ${
-              isInk
-                ? "border-white/12 bg-[#17212B] text-slate-100 focus:border-[#56C2C7]"
-                : "border-[#D6E0EB] bg-[#F9FBFD] text-[#16202C] focus:border-[#147D83]"
-            }`}
-          />
-        </label>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="block space-y-1.5">
-            <span className="text-[12px] opacity-65">出生时辰</span>
-            <select
-              value={hour}
-              onChange={(e) => setHour(Number(e.target.value))}
-              className={`w-full rounded-xl border px-3 py-2.5 text-[13.5px] outline-none ${
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-0.5 text-[12px] opacity-70">
+              <span>出生日期（滑动滚轮）</span>
+              <span className="font-mono text-[11.5px] opacity-85">{date}</span>
+            </div>
+            <div
+              className={`flex items-center justify-center rounded-2xl border py-1 ${
                 isInk
-                  ? "border-white/12 bg-[#17212B] text-slate-100"
-                  : "border-[#D6E0EB] bg-[#F9FBFD] text-[#16202C]"
+                  ? "border-white/10 bg-black/25"
+                  : "border-black/[0.06] bg-white/45"
               }`}
             >
-              {SHICHEN_OPTIONS.map((opt) => (
-                <option key={opt.hour} value={opt.hour} className="text-slate-900">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              <GlassDateReel
+                mode="date"
+                locale="zh-CN"
+                min="1930-01-01"
+                max="2026-12-31"
+                value={date}
+                onValueChange={(next) => {
+                  if (next) setDate(next);
+                }}
+                aria-label="出生日期"
+                className="mx-auto"
+              />
+            </div>
+          </div>
 
-          <label className="block space-y-1.5">
-            <span className="text-[12px] opacity-65">出生城市（选填）</span>
-            <select
-              value={cityName}
-              onChange={(e) => setCityName(e.target.value)}
-              className={`w-full rounded-xl border px-3 py-2.5 text-[13.5px] outline-none ${
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className="block space-y-1">
+              <span className="text-[12px] opacity-70 px-0.5">出生时辰</span>
+              <select
+                value={hour}
+                onChange={(e) => setHour(Number(e.target.value))}
+                className={`w-full rounded-2xl border px-3 py-2.5 text-[13px] outline-none transition ${
+                  isInk
+                    ? "border-white/12 bg-black/30 text-slate-100 focus:border-[#56C2C7]"
+                    : "border-black/[0.08] bg-white/70 text-[#16202C] focus:border-[#147D83]"
+                }`}
+              >
+                {SHICHEN_OPTIONS.map((opt) => (
+                  <option key={opt.hour} value={opt.hour} className="text-slate-900">
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-[12px] opacity-70 px-0.5">出生城市（选填）</span>
+              <select
+                value={cityName}
+                onChange={(e) => setCityName(e.target.value)}
+                className={`w-full rounded-2xl border px-3 py-2.5 text-[13px] outline-none transition ${
+                  isInk
+                    ? "border-white/12 bg-black/30 text-slate-100 focus:border-[#56C2C7]"
+                    : "border-black/[0.08] bg-white/70 text-[#16202C] focus:border-[#147D83]"
+                }`}
+              >
+                <option value="" className="text-slate-900">
+                  不按城市校准
+                </option>
+                {CITY_PRESETS.map((c) => (
+                  <option key={c.name} value={c.name} className="text-slate-900">
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <GlassDialogFooter>
+            <GlassDialogClose variant="quiet" onClick={onClose}>
+              取消
+            </GlassDialogClose>
+            <GlassDialogClose
+              type="submit"
+              variant="solid"
+              className={
                 isInk
-                  ? "border-white/12 bg-[#17212B] text-slate-100"
-                  : "border-[#D6E0EB] bg-[#F9FBFD] text-[#16202C]"
-              }`}
+                  ? "!bg-[#56C2C7] !text-[#0B141A] hover:!brightness-105"
+                  : "!bg-[#147D83] !text-white hover:!brightness-105"
+              }
             >
-              <option value="" className="text-slate-900">
-                不按城市校准
-              </option>
-              {CITY_PRESETS.map((c) => (
-                <option key={c.name} value={c.name} className="text-slate-900">
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <button
-          type="submit"
-          className={`w-full rounded-xl py-3 font-display text-[15px] font-semibold tracking-wide cursor-pointer transition ${
-            isInk
-              ? "bg-[#56C2C7] text-[#0B141A] hover:bg-[#6BD0D5]"
-              : "bg-gradient-to-b from-[#178E95] to-[#116D73] text-white shadow-[0_6px_18px_-6px_rgba(20,125,131,0.55)]"
-          }`}
-        >
-          报给刘伯温起盘
-        </button>
-      </form>
-    </div>
+              报给刘伯温起盘
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </form>
+      </GlassDialogContent>
+    </GlassDialog>
   );
 }

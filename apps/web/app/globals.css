@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 @custom-variant dark {
-  &:where(.theme-dark, .theme-dark *) { @slot; }
+  &:where(.theme-dark, .theme-dark *, .dark, .dark *) { @slot; }
   @media (prefers-color-scheme: dark) {
     &:not(:where(.theme-light, .theme-light *)) { @slot; }
   }

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Verbatim MIT upstream liquid-glass components (do not modify shaders/engine)
+    "components/liquid-glass/**",
   ]),
 ]);
 
