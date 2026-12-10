@@ -19,6 +19,7 @@ import futurecard
 import ganzhi_guard
 import promptkit
 import quote_guard
+import wuxing_guard
 import settings
 import tools
 from providers import ProviderError
@@ -482,16 +483,22 @@ async def run_native_loop(client: httpx.AsyncClient, body: dict, emit) -> None:
         if not full_text:
             raise ProviderError("Native LLM returned empty output")
 
-        # 确定性干支/十神一致性校验 + 古文引文硬门禁（合计 <1ms）：
-        # 1) 防止大运干支误写成流年干支、相对年份换运错位、天干/地支十神配错；
-        # 2) 所有标书名/古书引号必须逐字命中本轮注入的公版古籍原文，否则自动去书名和引号转为平实转述。
+        # 确定性干支/十神一致性校验 + 五行生克方向校验 + 古文引文硬门禁（合计 <1ms）：
+        # 1) 防止大运干支误写成流年干支、相对年份换运/首末年错位、天干/地支十神配错；
+        # 2) 防止五行生克泄耗方向写反或关系不成立（如丁火日主「正财克丁火日主」->「丁火日主克正财」、「金生火」->「火克金」）；
+        # 3) 所有标书名/古书引号必须逐字命中本轮注入的公版古籍原文且不串日柱，否则自动去书名和引号转为平实转述。
         if intent == "normal" and messages and messages[0].get("role") == "system":
             sys_ctx = str(messages[0].get("content") or "")
             if "紫微" in sys_ctx or "八字" in sys_ctx or "刘伯温" in sys_ctx:
                 updated_text, ganzhi_fixes = ganzhi_guard.verify_and_fix_ganzhi(full_text, sys_ctx)
+                updated_text, wuxing_fixes, wuxing_uncertain = wuxing_guard.verify_and_fix_wuxing(updated_text, sys_ctx)
                 updated_text, quote_verified, quote_fixes = quote_guard.verify_and_fix_quotes(updated_text, sys_ctx)
                 if ganzhi_fixes:
                     run_log["ganzhi_fixes"] = ganzhi_fixes
+                if wuxing_fixes:
+                    run_log["wuxing_fixes"] = wuxing_fixes
+                if wuxing_uncertain:
+                    run_log["wuxing_uncertain"] = wuxing_uncertain
                 if quote_verified:
                     run_log["quote_guard_verified"] = len(quote_verified)
                 if quote_fixes:
