@@ -78,7 +78,7 @@ def _needs_web_tools(body: dict, intent: str, last_user: str) -> bool:
         return False
     custom_system = str(body.get("system") or "").strip()
     metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    if metadata.get("ziweiMode") is True or ("紫微" in custom_system or "紫薇" in custom_system):
+    if metadata.get("ziweiMode") is True or ("紫微" in custom_system or "紫薇" in custom_system or "东方朔" in custom_system):
         return False
     return bool(settings.TAVILY_KEY and _REALTIME_SEARCH_RE.search(last_user))
 
@@ -95,7 +95,7 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
     custom_system = str(body.get("system") or "").strip()
     persona_text = promptkit.load_persona(str(body.get("persona") or ""))
     today = datetime.date.today().isoformat()
-    if custom_system and ("紫微" in custom_system or "紫薇" in custom_system or "建联大师" in custom_system):
+    if custom_system and ("紫微" in custom_system or "紫薇" in custom_system or "东方朔" in custom_system):
         last_user = ""
         raw_msgs = body.get("messages") if isinstance(body.get("messages"), list) else []
         for item in reversed(raw_msgs):
@@ -105,7 +105,7 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
         classics_note = classics_rag.extract_classics_context(last_user, custom_system, limit=2)
         sys_prompt = (
             f"【当前真实日期】今天是 {today}（今年是 {today[:4]} 年）。严禁把今年说成过去的年份。\n"
-            "【身份与技术边界】你是「建联大师」，绝不披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。\n\n"
+            "【身份与技术边界】你是「东方朔」，绝不自称「建联」或披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。\n\n"
             + custom_system
             + (f"\n\n{classics_note}" if classics_note else "")
         )
@@ -113,7 +113,7 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
         parts = [
             f"(今天是 {today}。)",
             promptkit._IDENTITY_RULE,
-            "你是「建联大师」，温和、笃定、讲大白话的紫微斗数命理师。",
+            "你是「东方朔」，温和、笃定、讲大白话的紫微斗数与八字命理师。",
         ]
         if lang == "en":
             parts.append("Respond ENTIRELY in English.")

@@ -208,7 +208,7 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
               : "bg-gradient-to-b from-[#178E95] to-[#116D73] text-white shadow-[0_6px_18px_-6px_rgba(20,125,131,0.55)]"
           }`}
         >
-          报给大师起盘
+          报给东方朔起盘
         </button>
       </form>
     </div>
