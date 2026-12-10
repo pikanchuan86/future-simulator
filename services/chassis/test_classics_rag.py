@@ -66,6 +66,37 @@ class ClassicsRagTests(unittest.TestCase):
             "",
         )
 
+    def test_sentence_aware_chunking_preserves_full_verse_and_ziwei_quanshu(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / "lib"
+            lib.mkdir()
+            # 模拟《三命通会》日禄归时篇：前文长段 + 诗诀跨行折断
+            (lib / "三命通会.md").write_text(
+                "==日禄归时==\n\n"
+                + "七曰归禄逢财，如己亥、丙寅、丁丑、丙午，自坐财库，丙夺财，亥中壬制，寅与亥合，运逢官煞，比肩强旺，可以胜任，己土食神，归禄于时，制其官煞，运行戌酉申，俱财旺地，故贵。《元理赋》云：归禄得财而获福，无财归禄亦须贫。又云：日禄归时，四柱岁运皆不喜官星，有刑害，其福减半。诗曰：日主生归时禄逢，无冲无刑不落空，官煞不临财印旺，伤食身健禄千锺。\n"
+                + "又：六甲生人禄在寅，若逢官曜贵难伸，身无健旺忻生印，禄有多余爱食神；若遇相冲灾必至，忽遭克破福无因，流年大运\n皆同论，富贵尊崇压众人。\n",
+                encoding="utf-8",
+            )
+            # 真实公版《紫微斗数全书》（维基文库）也应被索引
+            (lib / "紫微斗数全书.md").write_text(
+                "### 太微賦\n\n斗數至玄至微，理旨易明，雖設問於各篇之中，猶恐學者未能融會貫通，故特著此賦以括其要。\n",
+                encoding="utf-8",
+            )
+            db = Path(tmp) / "classics.db"
+            stats = classics_rag.build_classics_db([lib], db)
+            self.assertEqual(stats["books"], 2)
+
+            hits = classics_rag.search_classics(["若遇相冲"], db_path=db)
+            self.assertEqual(len(hits), 1)
+            # 必须保留完整起句「六甲生人禄在寅」与中间分句「忽遭克破福无因」，且无汉字折行空格
+            self.assertIn("六甲生人禄在寅", hits[0]["text"])
+            self.assertIn("忽遭克破福无因", hits[0]["text"])
+            self.assertIn("流年大运皆同论", hits[0]["text"])
+
+            zw_hits = classics_rag.search_classics(["斗数至玄"], db_path=db)
+            self.assertEqual(len(zw_hits), 1)
+            self.assertEqual(zw_hits[0]["book"], "紫微斗数全书")
+
 
 if __name__ == "__main__":
     unittest.main()

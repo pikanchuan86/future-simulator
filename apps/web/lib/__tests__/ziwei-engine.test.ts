@@ -360,11 +360,18 @@ test("Layer 1+2 classics integration: 120 Qiongtong cells, strict 3-layer patter
 
   const quotes = matchZiweiClassics(chart, patterns, 3);
   assert.ok(quotes.length >= 1);
-  assert.ok(quotes[0].book.startsWith("《"));
+  // 现代紫微研读精编要点绝不能再冒充《古籍原句》
+  assert.ok(!quotes[0].book.startsWith("《"));
+  assert.match(quotes[0].book, /现代紫微研读精编/);
 
   const sys = buildMasterSystemContext(chart, null);
   assert.match(sys, /子平八字双盘合参/);
-  assert.match(sys, /紫微原典匹配/);
+  assert.match(sys, /紫微现代研读参考/);
+  assert.doesNotMatch(sys, /紫微原典匹配（真实公版古籍/);
+
+  // 确认穷通宝鉴无明显 OCR 错字（噼甲/为隹/不忌淤）
+  const qtAll = Object.values(QIONGTONG_120).join("");
+  assert.ok(!qtAll.includes("噼甲") && !qtAll.includes("为隹") && !qtAll.includes("不忌淤"));
 
   // 流式安全拆分动态追问（不闪现半截标签，完整 JSON 和行列表都可提取）
   const streaming = splitMasterFollowUps("这是正文。\n<<<FOL");

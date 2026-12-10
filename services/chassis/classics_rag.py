@@ -17,7 +17,7 @@ _T2S_MAP = str.maketrans(
     "财禄权杀机阴阳宫运马凤龙门伤实贵贫贱寿绝华盖驿冲离兑论赋经鉴诠会岁节气湿泄克贪贞辅钺铃罗书传断应验当与无为从来时发变动专进退难乐爱忧惊险祸福寿长远近前后内外开关头体点线面数象术义理总纲杂余补评注释卷页条则称谓说讲谈观听闻见显隐明暗刚柔强弱盛衰旺相休囚死墓库绝胎养",
 )
 
-# 允许建索引的传统命理与易学经典白名单（确保绝不把任何个人档案、日记或报告编入索引）
+# 允许建索引的传统命理与易学经典白名单（确保绝不把任何个人档案、日记或现代精编编入索引）
 _ALLOWED_BOOK_PREFIXES = (
     "滴天髓",
     "子平真诠",
@@ -26,6 +26,7 @@ _ALLOWED_BOOK_PREFIXES = (
     "神峰通考",
     "渊海子平",
     "三命通会",
+    "紫微斗数全书",
     "鬼谷子两头钳",
     "玉照神应真经",
     "周易",
@@ -33,7 +34,7 @@ _ALLOWED_BOOK_PREFIXES = (
 )
 
 # 高价值命理实体提取正则（日柱、十神格局、星曜、古书名、卦象等）
-_BOOK_RE = re.compile(r"(滴天髓|子平真诠|穷通宝鉴|千里命稿|神峰通考|渊海子平|三命通会|鬼谷子|玉照神应|周易|道德经)")
+_BOOK_RE = re.compile(r"(滴天髓|子平真诠|穷通宝鉴|千里命稿|神峰通考|渊海子平|三命通会|紫微斗数全书|鬼谷子|玉照神应|周易|道德经)")
 _DAY_PILLAR_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])(?:日柱|日主|生|人|命)?")
 _TOPIC_RE = re.compile(
     r"(正官|七杀|偏官|正财|偏财|食神|伤官|正印|偏印|枭神|比肩|劫财|阳刃|羊刃|建禄|月劫|曲直|炎上|稼穑|从革|润下|从杀|从财|从儿|化气|调候|用神|喜神|忌神|大运|流年|桃花|驿马|华盖|天乙贵人|魁罡|空亡|三合|六冲|刑害|紫微|天机|太阳|武曲|天同|廉贞|天府|太阴|贪狼|巨门|天相|天梁|七杀|破军|化禄|化权|化科|化忌)"
@@ -54,10 +55,63 @@ def normalize_zh(text: str) -> str:
     return (text or "").translate(_T2S_MAP)
 
 
+_CJK_GAP_RE = re.compile(r"(?<=[\u4e00-\u9fff，。；：！？、（）「」『』])\s+(?=[\u4e00-\u9fff，。；：！？、（）「」『』])")
+
+
 def _clean_passage(text: str) -> str:
     cleaned = _WIKI_NOISE_RE.sub(" ", text)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    # 消除古籍原文因折行导致的汉字间多余空格（如「流年大运 皆同论」->「流年大运皆同论」）
+    cleaned = _CJK_GAP_RE.sub("", cleaned)
     return cleaned
+
+
+def _split_sentence_chunks(text: str, max_len: int = 280) -> list[str]:
+    """按完整句读边界切段，严禁从半句或诗诀中间硬切导致主语与限定条件丢失。"""
+    if len(text) <= max_len:
+        return [text]
+    sentences = [s.strip() for s in re.split(r"(?<=[。！？])", text) if s.strip()]
+    if not sentences:
+        return [text]
+    chunks: list[str] = []
+    cur = ""
+    for sent in sentences:
+        if len(sent) > max_len:
+            if cur:
+                chunks.append(cur)
+                cur = ""
+            # 单句超长时按分号/逗号保底切分，不从词中腰斩
+            sub_parts = [p.strip() for p in re.split(r"(?<=[；，])", sent) if p.strip()]
+            sub_cur = ""
+            for p in sub_parts:
+                if sub_cur and len(sub_cur) + len(p) > max_len:
+                    chunks.append(sub_cur)
+                    sub_cur = p
+                else:
+                    sub_cur += p
+            if sub_cur:
+                chunks.append(sub_cur)
+            continue
+        if cur and len(cur) + len(sent) > max_len:
+            chunks.append(cur)
+            cur = sent
+        else:
+            cur += sent
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def _trim_complete_sentences(text: str, max_len: int = 260) -> str:
+    """在句读边界处截断超长段落，避免把古文或诗诀截成残句。"""
+    if len(text) <= max_len:
+        return text
+    window = text[:max_len]
+    for sep in ("。", "！", "？", "；"):
+        idx = window.rfind(sep)
+        if idx >= 60:
+            return window[: idx + 1]
+    return window + "…"
 
 
 def _cjk_bigrams(text: str) -> str:
@@ -75,8 +129,19 @@ def _cjk_bigrams(text: str) -> str:
     return " ".join(tokens)
 
 
-def build_classics_db(source_dir: str | Path, db_path: str | Path) -> dict[str, int]:
-    src = Path(source_dir)
+def build_classics_db(
+    source_dir: str | Path | list[str | Path],
+    db_path: str | Path,
+) -> dict[str, int]:
+    sources = [source_dir] if isinstance(source_dir, (str, Path)) else list(source_dir)
+    md_files: list[Path] = []
+    for item in sources:
+        p = Path(item)
+        if p.is_file() and p.suffix == ".md":
+            md_files.append(p)
+        elif p.is_dir():
+            md_files.extend(sorted(p.glob("*.md")))
+
     dst = Path(db_path)
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.exists():
@@ -109,7 +174,7 @@ def build_classics_db(source_dir: str | Path, db_path: str | Path) -> dict[str, 
     books_indexed = 0
     passages_indexed = 0
 
-    for md in sorted(src.glob("*.md")):
+    for md in md_files:
         if not md.name.startswith(_ALLOWED_BOOK_PREFIXES):
             continue
         book_name = md.stem
@@ -123,15 +188,12 @@ def build_classics_db(source_dir: str | Path, db_path: str | Path) -> dict[str, 
             nonlocal passages_indexed
             if not buf:
                 return
-            joined = _clean_passage(" ".join(buf))
+            joined = _clean_passage("".join(buf))
             buf.clear()
-            if len(joined) < 24:
+            if len(joined) < 20:
                 return
-            # 切分成 260 字左右的检索段，既保留完整语境又控制 prompt 体积
-            step = 240
-            for start in range(0, len(joined), step):
-                chunk = joined[start : start + 300].strip()
-                if len(chunk) < 20:
+            for chunk in _split_sentence_chunks(joined, max_len=280):
+                if len(chunk) < 16:
                     continue
                 cur = conn.execute(
                     "INSERT INTO passages (book, heading, text) VALUES (?, ?, ?)",
@@ -154,7 +216,8 @@ def build_classics_db(source_dir: str | Path, db_path: str | Path) -> dict[str, 
                 cur_heading = _clean_passage(s.strip("#= "))[:48]
                 continue
             buf.append(s)
-            if sum(len(x) for x in buf) >= 260:
+            # 仅在完整句末且段落较长时刷新，绝不在未结束的诗诀/句子中间切断
+            if sum(len(x) for x in buf) >= 260 and s[-1] in "。！？":
                 flush_buf()
         flush_buf()
 
@@ -228,7 +291,7 @@ def search_classics(
         hits.append({
             "book": book,
             "heading": heading,
-            "text": text[:200] + ("…" if len(text) > 200 else ""),
+            "text": _trim_complete_sentences(text, max_len=260),
         })
         if len(hits) >= limit:
             break
@@ -294,7 +357,9 @@ def extract_classics_context(
     if not hits:
         return ""
 
-    lines = ["【本机古籍原典参证（可在关键断语处自然挑最贴切的一句点睛：先提书名与短句，立刻翻成接地气的大白话；不贴题则不用，严禁编造或堆砌文言）】"]
+    lines = [
+        "【本机古籍原典参证（维基文库等公版真实原文。可在关键断语处挑最贴题的一句点睛：必须逐字完整引用，严禁删去中间分句拼接前后句，严禁把特定格局/日时诗诀当成岁运通则；引完立刻翻成通俗大白话）】"
+    ]
     for h in hits:
         loc = f"《{h['book']}》" + (f"·{h['heading']}" if h["heading"] else "")
         lines.append(f"- {loc}：{h['text']}")
@@ -302,9 +367,12 @@ def extract_classics_context(
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--build":
-        stats = build_classics_db(sys.argv[2], sys.argv[3])
-        print(f"Built classics FTS5 DB: {stats['books']} books, {stats['passages']} passages -> {sys.argv[3]}")
+    if len(sys.argv) >= 4 and sys.argv[1] == "--build":
+        # 兼容：--build <dir> <db> 或 --build <dir1> [dir2/file2 ...] <db>
+        sources = sys.argv[2:-1]
+        out_db = sys.argv[-1]
+        stats = build_classics_db(sources, out_db)
+        print(f"Built classics FTS5 DB: {stats['books']} books, {stats['passages']} passages -> {out_db}")
     else:
-        print("Usage: python3 classics_rag.py --build <library_dir> <output_db_path>")
+        print("Usage: python3 classics_rag.py --build <library_dir_or_file>... <output_db_path>")
         raise SystemExit(1)

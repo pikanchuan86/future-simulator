@@ -1,4 +1,6 @@
-// 紫微斗数三大公版原典（《骨髓赋》《紫微斗数全集》《紫微斗数全书》）+ 确定性星曜/格局挂钩检索
+// 紫微斗数现代研读精编要点（整理自社区 MIT 研读笔记，属现代白话精编参考，非明清古籍原句）
+// 注意：仅作内部断事逻辑参考，严禁以《骨髓赋》《紫微斗数全集》《紫微斗数全书》古籍原句名义引用！
+// 真实公版《紫微斗数全书》（维基文库）已单独建入本机 FTS5 古籍检索库。
 import { surroundedIndices, type ZiweiFullChart } from "./engine";
 import type { DetectedPattern } from "./patterns";
 
@@ -28,19 +30,16 @@ export interface ClassicBook {
 type Book = ClassicBook;
 
 /**
- * 《骨髓赋》— 紫微斗数核心口诀
- *
- * 公版（明代刊本）。是紫微斗数最权威、最浓缩的口诀，长约 1500 字。
- * 倪师在《天纪》中多次援引此赋。
+ * 紫微研读精编·骨髓赋要点（现代白话精编参考，非明清刊本原文，不可当古籍原句引用）
  */
 
 
 const guSuiFu: Book = {
-  title: '骨髓赋',
+  title: '现代紫微研读精编·骨髓赋要点',
   slug: 'gusuifu',
-  dynasty: '明代',
-  author: '紫微斗数古籍传承（无确切作者）',
-  intro: '紫微斗数最浓缩的核心口诀，全文约 1500 字。倪海厦《天纪》中多次援引此赋，是紫微学者必读经典。',
+  dynasty: '现代精编（非古籍原句）',
+  author: '社区现代研读整理（参考倪派/通行要点）',
+  intro: '现代白话整理的紫微断事要点，仅供内部逻辑参考，不可冒充明清古籍原句引用。',
   wordCount: 1500,
   chapters: [
     {
@@ -246,20 +245,16 @@ const guSuiFu: Book = {
 };
 
 /**
- * 《紫微斗数全集》— 核心精选章节
- *
- * 公版（明代刊本，相传由陈抟祖师传）
- * 是紫微斗数最权威的古籍之一，全本约 8 万字。
- * 此处精选核心论述，未来可补全。
+ * 紫微研读精编·全集要点（现代白话精编参考，非明清刊本原文，不可当古籍原句引用）
  */
 
 
 const ziWeiQuanJi: Book = {
-  title: '紫微斗数全集',
+  title: '现代紫微研读精编·斗数全集要点',
   slug: 'quanji',
-  dynasty: '明代',
-  author: '相传陈抟祖师传',
-  intro: '紫微斗数最权威的古籍之一，相传由宋代陈抟祖师传授。倪海厦《天纪》体系的核心引证来源。',
+  dynasty: '现代精编（非古籍原句）',
+  author: '社区现代研读整理',
+  intro: '现代白话整理的紫微主星与宫位要点，仅供内部逻辑参考，不可冒充明清古籍原句引用。',
   wordCount: 80000,
   chapters: [
     {
@@ -442,18 +437,16 @@ const ziWeiQuanJi: Book = {
 
 /**
  * 《紫微斗数全书》— 核心精选
- *
- * 公版（明代罗洪先编）
- * 是紫微斗数最系统的古籍，强调宫位关系与四化，全本约 10 万字。
+ * 现代紫微研读精编·全书要点（现代白话精编参考，非明清刊本原文，不可当古籍原句引用）
  */
 
 
 const ziWeiQuanShu: Book = {
-  title: '紫微斗数全书',
+  title: '现代紫微研读精编·斗数全书要点',
   slug: 'quanshu',
-  dynasty: '明代',
-  author: '罗洪先 编',
-  intro: '紫微斗数最系统的古籍，强调十二宫与四化的关系。是清代以降紫微学者的主要教材。',
+  dynasty: '现代精编（非古籍原句）',
+  author: '社区现代研读整理',
+  intro: '现代白话整理的十二宫与四化要点，仅供内部逻辑参考，不可冒充明清古籍原句引用。',
   wordCount: 100000,
   chapters: [
     {
@@ -596,9 +589,8 @@ export type MatchedClassicQuote = {
 };
 
 /**
- * 确定性按当前命盘命宫主星（含空宫实借对宫）、身宫主星与命中格局，
- * 从《骨髓赋》《紫微斗数全集》《紫微斗数全书》中挑出最贴切的 2-3 条古籍原文，
- * 做到引经据典有真实出处，绝不凭模型记忆编造古诀。
+ * 确定性按当前命盘命宫主星（含空宫实借对宫）与命中格局，
+ * 匹配 2-3 条现代紫微研读要点作为内部断事逻辑参考（严禁当作古籍原句引用）。
  */
 export function matchZiweiClassics(
   chart: ZiweiFullChart,
@@ -647,7 +639,7 @@ export function matchZiweiClassics(
         }
         if (bestScore >= 4) {
           scored.push({
-            book: `《${book.title}》`,
+            book: book.title,
             chapter: ch.title,
             text: p.text.length > 140 ? p.text.slice(0, 140) + "…" : p.text,
             reason: bestReason,
