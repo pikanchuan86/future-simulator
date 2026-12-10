@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { normalizeChineseMarkdown } from "@/lib/ziwei/markdown-format";
+import { GlassCard, type GlassOptics } from "@/components/liquid-glass";
 
 type Props = {
   content: string;
@@ -18,6 +19,27 @@ type Props = {
  */
 export function MasterMarkdown({ content, isInk }: Props) {
   const normalized = useMemo(() => normalizeChineseMarkdown(content), [content]);
+
+  const verdictGlassOptics = useMemo<GlassOptics>(
+    () => ({
+      bendMode: "bezel",
+      bendDepth: 0.34,
+      refraction: 1.25,
+      dispersion: 0.25,
+      rimShine: 0.78,
+      saturation: 1.55,
+      borderColor: isInk ? "#56C2C7" : "#147D83",
+      borderAlpha: isInk ? 0.28 : 0.16,
+      borderWidth: 0.85,
+      dark: {
+        tintColor: "#11212A",
+        tint: 0.44,
+        borderColor: "#56C2C7",
+        borderAlpha: 0.28,
+      },
+    }),
+    [isInk],
+  );
 
   const components = useMemo<Components>(
     () => ({
@@ -94,15 +116,22 @@ export function MasterMarkdown({ content, isInk }: Props) {
         </li>
       ),
       blockquote: ({ children }) => (
-        <blockquote
-          className={`my-3.5 rounded-xl border border-l-[3px] px-4 py-3 text-[15px] leading-[1.78] ${
-            isInk
-              ? "border-white/[0.06] border-l-[#56C2C7] bg-[#142028] text-[#EDF5F7]"
-              : "border-[#DCE8EB] border-l-[#147D83] bg-[#EFF7F8]/85 text-[#172630]"
-          }`}
+        <GlassCard
+          blur={3}
+          tint={isInk ? 0.44 : 0.58}
+          optics={verdictGlassOptics}
+          className="my-3.5 rounded-[20px] px-4 py-3 text-[15px] leading-[1.78]"
         >
-          <div>{children}</div>
-        </blockquote>
+          <blockquote className="flex items-stretch gap-3">
+            <span
+              aria-hidden="true"
+              className={`w-[3px] shrink-0 rounded-full ${
+                isInk ? "bg-[#56C2C7]" : "bg-[#147D83]"
+              }`}
+            />
+            <div className={isInk ? "text-[#EDF5F7]" : "text-[#15242E]"}>{children}</div>
+          </blockquote>
+        </GlassCard>
       ),
       hr: () => (
         <hr className={`my-4 border-0 border-t ${isInk ? "border-white/10" : "border-[#E3EAF2]"}`} />
@@ -148,7 +177,7 @@ export function MasterMarkdown({ content, isInk }: Props) {
         </code>
       ),
     }),
-    [isInk],
+    [isInk, verdictGlassOptics],
   );
 
   return (
