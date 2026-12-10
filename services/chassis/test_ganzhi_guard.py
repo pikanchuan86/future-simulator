@@ -3,6 +3,8 @@ import unittest
 import ganzhi_guard
 
 SAMPLE_SYS = """【已起好确定性原盘】
+【子平八字双盘合参】
+四柱：壬申 癸卯 丁酉 甲辰｜日主：丁火（生于卯月，月令本气偏印）
 八字十年大运（逆排，约5虚岁起运）：壬寅(1998-2007/5-14岁,正官) → 辛丑(2008-2017/15-24岁,偏财) → 庚子(2018-2027/25-34岁,正财) → 己亥(2028-2037/35-44岁,食神)
 
 【当前真实时间与流年锚点】
@@ -59,6 +61,30 @@ class GanzhiGuardTests(unittest.TestCase):
         birth_pre_lichun = "你是1992年立春前辛未年出生，今年2026丙午年正走在庚子运上。"
         kept, fixes = ganzhi_guard.verify_and_fix_ganzhi(birth_pre_lichun, SAMPLE_SYS)
         self.assertEqual(kept, birth_pre_lichun)
+        self.assertEqual(fixes, [])
+
+    def test_fixes_ten_god_mismatch_and_relative_dayun_transition(self):
+        # 复现上轮真实线上笔误：丁火日主把甲木正印说成「甲木食神」，把 2028 才交的己亥运说成「明年交己亥运」
+        raw = "庚就是现在庚子运的庚金；明年交己亥运，甲木食神出头，己土正官生财，亥水正财护身。"
+        fixed, fixes = ganzhi_guard.verify_and_fix_ganzhi(raw, SAMPLE_SYS)
+        self.assertIn("2028年交己亥运", fixed)
+        self.assertIn("甲木正印", fixed)
+        self.assertIn("己土食神", fixed)
+        self.assertIn("亥水正官", fixed)
+        kinds = {f["kind"] for f in fixes}
+        self.assertIn("relative_dayun_year", kinds)
+        self.assertIn("stem_ten_god", kinds)
+        self.assertIn("branch_ten_god", kinds)
+
+    def test_ten_god_respects_aliases_quotes_and_partner_context(self):
+        # 丁火日主：癸水=七杀/偏官、卯木=偏印/枭神，均属合法同义词不误改；引号内古文与合盘对方语境也不误改
+        raw = (
+            "你盘里癸水偏官压身，卯木枭神在月令；"
+            "《三命通会》原话「甲木食神」保留不改；"
+            "对方是丙火日主，所以对方盘里甲木偏印、己土伤官。"
+        )
+        kept, fixes = ganzhi_guard.verify_and_fix_ganzhi(raw, SAMPLE_SYS)
+        self.assertEqual(kept, raw)
         self.assertEqual(fixes, [])
 
 
