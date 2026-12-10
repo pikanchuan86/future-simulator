@@ -1,0 +1,291 @@
+"""本机古籍 SQLite FTS5 毫秒级检索模块（零外网依赖、支持简繁归一化、未配置 DB 时优雅降级）。
+
+索引构建（仅在本机运行，生成的 .db 不进入代码仓库）：
+    python3 classics_rag.py --build /path/to/library /path/to/classics.db
+"""
+from __future__ import annotations
+
+import os
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+# 命理古籍高频繁→简归一化表（建索引与查询两侧统一归一化，彻底解决简繁互搜漏召回）
+_T2S_MAP = str.maketrans(
+    "財祿權殺機陰陽宮運馬鳳龍門傷實貴貧賤壽絕華蓋驛沖離兌論賦經鑑詮會歲節氣濕洩剋貪貞輔鉞鈴羅書傳斷應驗當與無為從來時發變動專進退難樂愛憂驚險禍福壽長遠近前後內外開關頭體點線面數象術義理總綱雜餘補評註釋卷頁條則稱謂說講談觀聽聞見顯隱明暗剛柔強弱盛衰旺相休囚死墓庫絕胎養",
+    "财禄权杀机阴阳宫运马凤龙门伤实贵贫贱寿绝华盖驿冲离兑论赋经鉴诠会岁节气湿泄克贪贞辅钺铃罗书传断应验当与无为从来时发变动专进退难乐爱忧惊险祸福寿长远近前后内外开关头体点线面数象术义理总纲杂余补评注释卷页条则称谓说讲谈观听闻见显隐明暗刚柔强弱盛衰旺相休囚死墓库绝胎养",
+)
+
+# 允许建索引的传统命理与易学经典白名单（确保绝不把任何个人档案、日记或报告编入索引）
+_ALLOWED_BOOK_PREFIXES = (
+    "滴天髓",
+    "子平真诠",
+    "穷通宝鉴",
+    "千里命稿",
+    "神峰通考",
+    "渊海子平",
+    "三命通会",
+    "鬼谷子两头钳",
+    "玉照神应真经",
+    "周易",
+    "道德经",
+)
+
+# 高价值命理实体提取正则（日柱、十神格局、星曜、古书名、卦象等）
+_BOOK_RE = re.compile(r"(滴天髓|子平真诠|穷通宝鉴|千里命稿|神峰通考|渊海子平|三命通会|鬼谷子|玉照神应|周易|道德经)")
+_DAY_PILLAR_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])(?:日柱|日主|生|人|命)?")
+_TOPIC_RE = re.compile(
+    r"(正官|七杀|偏官|正财|偏财|食神|伤官|正印|偏印|枭神|比肩|劫财|阳刃|羊刃|建禄|月劫|曲直|炎上|稼穑|从革|润下|从杀|从财|从儿|化气|调候|用神|喜神|忌神|大运|流年|桃花|驿马|华盖|天乙贵人|魁罡|空亡|三合|六冲|刑害|紫微|天机|太阳|武曲|天同|廉贞|天府|太阴|贪狼|巨门|天相|天梁|七杀|破军|化禄|化权|化科|化忌)"
+)
+_BAZI_IN_SYS_RE = re.compile(r"四柱：([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])")
+_WIKI_NOISE_RE = re.compile(r"<!--[\s\S]*?-->|\{\{[\s\S]*?\}\}|\{\|[\s\S]*?\|\}|'''|''|<[^>]+>")
+
+
+def normalize_zh(text: str) -> str:
+    return (text or "").translate(_T2S_MAP)
+
+
+def _clean_passage(text: str) -> str:
+    cleaned = _WIKI_NOISE_RE.sub(" ", text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
+def _cjk_bigrams(text: str) -> str:
+    """将连续汉字切分为 2-gram 词元，让 SQLite FTS5 unicode61 对中文短语实现毫秒级精准命中。"""
+    norm = normalize_zh(text)
+    tokens: list[str] = []
+    for run in re.findall(r"[\u4e00-\u9fff]+|[A-Za-z0-9]+", norm):
+        if run.isascii():
+            tokens.append(run.lower())
+        elif len(run) == 1:
+            tokens.append(run)
+        else:
+            for i in range(len(run) - 1):
+                tokens.append(run[i : i + 2])
+    return " ".join(tokens)
+
+
+def build_classics_db(source_dir: str | Path, db_path: str | Path) -> dict[str, int]:
+    src = Path(source_dir)
+    dst = Path(db_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists():
+        dst.unlink()
+
+    conn = sqlite3.connect(str(dst))
+    conn.execute("PRAGMA journal_mode=OFF")
+    conn.execute("PRAGMA synchronous=OFF")
+    conn.execute(
+        """
+        CREATE TABLE passages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            book TEXT NOT NULL,
+            heading TEXT NOT NULL,
+            text TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE VIRTUAL TABLE passages_fts USING fts5(
+            book_tok,
+            body_tok,
+            content='',
+            tokenize='unicode61'
+        )
+        """
+    )
+
+    books_indexed = 0
+    passages_indexed = 0
+
+    for md in sorted(src.glob("*.md")):
+        if not md.name.startswith(_ALLOWED_BOOK_PREFIXES):
+            continue
+        book_name = md.stem
+        # 优先保留结构清晰的维基文库正本；双源版本注明书名，避免重复完全一致段落
+        raw = md.read_text(encoding="utf-8", errors="replace")
+        books_indexed += 1
+        cur_heading = ""
+        buf: list[str] = []
+
+        def flush_buf():
+            nonlocal passages_indexed
+            if not buf:
+                return
+            joined = _clean_passage(" ".join(buf))
+            buf.clear()
+            if len(joined) < 24:
+                return
+            # 切分成 260 字左右的检索段，既保留完整语境又控制 prompt 体积
+            step = 240
+            for start in range(0, len(joined), step):
+                chunk = joined[start : start + 300].strip()
+                if len(chunk) < 20:
+                    continue
+                cur = conn.execute(
+                    "INSERT INTO passages (book, heading, text) VALUES (?, ?, ?)",
+                    (book_name, cur_heading, chunk),
+                )
+                rowid = cur.lastrowid
+                conn.execute(
+                    "INSERT INTO passages_fts (rowid, book_tok, body_tok) VALUES (?, ?, ?)",
+                    (rowid, _cjk_bigrams(book_name), _cjk_bigrams(cur_heading + " " + chunk)),
+                )
+                passages_indexed += 1
+
+        for line in raw.splitlines():
+            s = line.strip()
+            if not s:
+                flush_buf()
+                continue
+            if s.startswith("#") or (s.startswith("=") and s.endswith("=")):
+                flush_buf()
+                cur_heading = _clean_passage(s.strip("#= "))[:48]
+                continue
+            buf.append(s)
+            if sum(len(x) for x in buf) >= 260:
+                flush_buf()
+        flush_buf()
+
+    conn.commit()
+    conn.close()
+    return {"books": books_indexed, "passages": passages_indexed}
+
+
+def _db_path() -> Path | None:
+    raw = os.environ.get("CLASSICS_DB_PATH", "").strip()
+    if not raw:
+        return None
+    p = Path(raw)
+    return p if p.is_file() else None
+
+
+def search_classics(
+    terms: list[str],
+    *,
+    book_hint: str = "",
+    limit: int = 3,
+    db_path: str | Path | None = None,
+) -> list[dict[str, str]]:
+    path = Path(db_path) if db_path else _db_path()
+    if not path or not path.is_file():
+        return []
+
+    clean_terms = [t.strip() for t in terms if len(t.strip()) >= 2]
+    if not clean_terms:
+        return []
+
+    # 每个关键词转为 bigram 短语查询，组合 OR/AND 匹配
+    phrase_exprs: list[str] = []
+    for t in clean_terms[:4]:
+        bg = _cjk_bigrams(t)
+        if bg:
+            phrase_exprs.append(f'body_tok:"{bg}"')
+    if not phrase_exprs:
+        return []
+
+    fts_query = " OR ".join(phrase_exprs)
+    if book_hint:
+        book_bg = _cjk_bigrams(book_hint)
+        if book_bg:
+            fts_query = f'(book_tok:"{book_bg}") AND ({fts_query})'
+
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=0.5)
+        rows = conn.execute(
+            """
+            SELECT p.book, p.heading, p.text
+            FROM passages_fts f
+            JOIN passages p ON p.id = f.rowid
+            WHERE passages_fts MATCH ?
+            ORDER BY bm25(passages_fts)
+            LIMIT ?
+            """,
+            (fts_query, limit * 3),
+        ).fetchall()
+        conn.close()
+    except Exception:
+        return []
+
+    hits: list[dict[str, str]] = []
+    seen_prefix: set[str] = set()
+    for book, heading, text in rows:
+        sig = text[:32]
+        if sig in seen_prefix:
+            continue
+        seen_prefix.add(sig)
+        hits.append({
+            "book": book,
+            "heading": heading,
+            "text": text[:200] + ("…" if len(text) > 200 else ""),
+        })
+        if len(hits) >= limit:
+            break
+    return hits
+
+
+def extract_classics_context(
+    user_text: str,
+    system_text: str = "",
+    *,
+    limit: int = 2,
+    db_path: str | Path | None = None,
+) -> str:
+    """根据当前用户问题与命盘四柱，在 <5ms 内从本机 11 部古籍库抽取最贴切的 2 条原文作为内部参证。"""
+    path = Path(db_path) if db_path else _db_path()
+    if not path or not path.is_file():
+        return ""
+
+    norm_q = normalize_zh(user_text)
+    book_match = _BOOK_RE.search(norm_q)
+    book_hint = book_match.group(1) if book_match else ""
+
+    terms: list[str] = []
+    # 1) 用户直接问到的术数概念/格局/星曜
+    for m in _TOPIC_RE.finditer(norm_q):
+        w = m.group(1)
+        if w not in terms:
+            terms.append(w)
+
+    # 2) 从已起盘的四柱中提取日时断（如「丁酉日甲辰时」）与日柱（如「丁酉日」）去《三命通会》/《渊海子平》精准查原文
+    bazi_m = _BAZI_IN_SYS_RE.search(system_text or "")
+    if bazi_m:
+        day_pillar = bazi_m.group(3)
+        hour_pillar = bazi_m.group(4)
+        day_hour = f"{day_pillar}日{hour_pillar}时"
+        if day_hour not in terms:
+            terms.append(day_hour)
+        if f"{day_pillar}日" not in terms:
+            terms.append(f"{day_pillar}日")
+
+    if not terms:
+        dp_m = _DAY_PILLAR_RE.search(norm_q)
+        if dp_m:
+            terms.append(dp_m.group(1))
+
+    if not terms:
+        return ""
+
+    hits = search_classics(terms, book_hint=book_hint, limit=limit, db_path=path)
+    if not hits and book_hint:
+        hits = search_classics(terms, book_hint="", limit=limit, db_path=path)
+    if not hits:
+        return ""
+
+    lines = ["【本机古籍原典参证（仅供内部核对依据，对外请转化为大白话，勿堆砌生僻文言）】"]
+    for h in hits:
+        loc = f"《{h['book']}》" + (f"·{h['heading']}" if h["heading"] else "")
+        lines.append(f"- {loc}：{h['text']}")
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--build":
+        stats = build_classics_db(sys.argv[2], sys.argv[3])
+        print(f"Built classics FTS5 DB: {stats['books']} books, {stats['passages']} passages -> {sys.argv[3]}")
+    else:
+        print("Usage: python3 classics_rag.py --build <library_dir> <output_db_path>")
+        raise SystemExit(1)

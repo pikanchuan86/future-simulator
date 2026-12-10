@@ -3,6 +3,7 @@ import test from "node:test";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { normalizeChineseMarkdown } from "../ziwei/markdown-format";
 import {
+  analyzeBaziFromChart,
   birthHintToInput,
   buildMasterSystemContext,
   buildRectificationAiPrompt,
@@ -12,14 +13,18 @@ import {
   computeFullHoroscope,
   computeFullZiwei,
   computeSynastry,
+  detectClassicPatterns,
   equationOfTimeMinutes,
   extractBirthFromConversation,
   extractVerdictQuote,
   findCity,
   getYearGanzhiLabel,
+  matchZiweiClassics,
   PALACE_GRID_POS,
   parseBirthFromText,
+  QIONGTONG_120,
   runRectification,
+  splitMasterFollowUps,
   surroundedIndices,
   toTrueSolarTime,
   type ZiweiProfileInput,
@@ -322,4 +327,52 @@ test("parseBirthFromText handles Chinese numerals, 8-digit dates, partner synast
   // 签文断语提取
   const quote = extractVerdictQuote("你好。\n\n> 今年换工作能动，但时机比结果更关键。\n\n### 细节\n正文");
   assert.equal(quote, "今年换工作能动，但时机比结果更关键。");
+});
+
+test("Layer 1+2 classics integration: 120 Qiongtong cells, strict 3-layer patterns, Ziwei quotes & dynamic follow-ups", () => {
+  // 穷通宝鉴 120 格全覆盖
+  assert.equal(Object.keys(QIONGTONG_120).length, 120);
+
+  const bazi = analyzeBaziFromChart("壬申 癸卯 丁酉 甲辰");
+  assert.ok(bazi);
+  assert.equal(bazi.dayMaster, "丁");
+  assert.equal(bazi.dayElement, "火");
+  assert.equal(bazi.monthBranch, "卯");
+  assert.match(bazi.ditiansui, /丁火柔中/);
+  assert.match(bazi.qiongtong, /二月丁火/);
+
+  // 严格三层格局 + 紫微三大原典匹配
+  const chart = computeFullZiwei({
+    calendar: "solar",
+    date: "1992-03-22",
+    hour: 8,
+    minute: 0,
+    gender: "女",
+    useTrueSolarTime: false,
+  });
+  const patterns = detectClassicPatterns(chart);
+  assert.ok(patterns.length >= 2);
+  assert.ok(patterns.some((p) => Boolean(p.source)));
+
+  const quotes = matchZiweiClassics(chart, patterns, 3);
+  assert.ok(quotes.length >= 1);
+  assert.ok(quotes[0].book.startsWith("《"));
+
+  const sys = buildMasterSystemContext(chart, null);
+  assert.match(sys, /子平八字双盘合参/);
+  assert.match(sys, /紫微原典匹配/);
+  assert.match(sys, /<<<FOLLOWUPS>>>/);
+
+  // 流式安全拆分动态追问（不闪现半截标签，完整 JSON 和行列表都可提取）
+  const streaming = splitMasterFollowUps("这是正文。\n<<<FOL");
+  assert.equal(streaming.body, "这是正文。");
+  assert.deepEqual(streaming.followUps, []);
+
+  const done = splitMasterFollowUps(
+    '核心结论。\n\n<<<FOLLOWUPS>>>\n["农历十月哪几周最适合谈薪？", "2027年跳槽和今年比哪个时机更稳？", "廉贞化忌的人际坑怎么避开？"]',
+  );
+  assert.equal(done.body, "核心结论。");
+  assert.equal(done.followUps.length, 3);
+  assert.equal(done.followUps[0], "农历十月哪几周最适合谈薪？");
+  assert.equal(done.followUps[1], "2027年跳槽和今年比哪个时机更稳？");
 });

@@ -14,6 +14,7 @@ import uuid
 
 import httpx
 
+import classics_rag
 import futurecard
 import promptkit
 import settings
@@ -95,10 +96,18 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
     persona_text = promptkit.load_persona(str(body.get("persona") or ""))
     today = datetime.date.today().isoformat()
     if custom_system and ("紫微" in custom_system or "紫薇" in custom_system or "建联大师" in custom_system):
+        last_user = ""
+        raw_msgs = body.get("messages") if isinstance(body.get("messages"), list) else []
+        for item in reversed(raw_msgs):
+            if isinstance(item, dict) and item.get("role") == "user":
+                last_user = str(item.get("content") or "")
+                break
+        classics_note = classics_rag.extract_classics_context(last_user, custom_system, limit=2)
         sys_prompt = (
             f"【当前真实日期】今天是 {today}（今年是 {today[:4]} 年）。严禁把今年说成过去的年份。\n"
             "【身份与技术边界】你是「建联大师」，绝不披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。\n\n"
             + custom_system
+            + (f"\n\n{classics_note}" if classics_note else "")
         )
     else:
         parts = [

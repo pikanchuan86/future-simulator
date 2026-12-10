@@ -35,6 +35,7 @@ import {
   renderAstrolabePng,
   renderVerdictCardPng,
   saveAstrolabeTheme,
+  splitMasterFollowUps,
   type AstrolabeTheme,
   type HoroscopeLayer,
   type ParsedBirthHint,
@@ -50,6 +51,7 @@ type ChatTurn = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  followUps?: string[];
   castSummary?: string;
   synastryNote?: string;
   statusText?: string;
@@ -565,18 +567,18 @@ export function ZiweiChatApp() {
             );
           } else if (ev.type === "text" && ev.text) {
             accText += ev.text;
-            const snapshot = accText;
+            const { body } = splitMasterFollowUps(accText);
             setMessages((prev) =>
               prev.map((m) =>
-                m.id === assistantId ? { ...m, content: snapshot, statusText: undefined } : m,
+                m.id === assistantId ? { ...m, content: body, statusText: undefined } : m,
               ),
             );
           } else if (ev.type === "text_replace") {
             accText = ev.text ?? "";
-            const snapshot = accText;
+            const { body } = splitMasterFollowUps(accText);
             setMessages((prev) =>
               prev.map((m) =>
-                m.id === assistantId ? { ...m, content: snapshot, statusText: undefined } : m,
+                m.id === assistantId ? { ...m, content: body, statusText: undefined } : m,
               ),
             );
           } else if (ev.type === "error" && ev.text) {
@@ -590,13 +592,20 @@ export function ZiweiChatApp() {
         }
       }
 
+      const parsedFinal = splitMasterFollowUps(accText);
       const finalMessages = nextMessages.map((m) =>
         m.id === assistantId
-          ? { ...m, content: accText, error: errText || undefined, statusText: undefined }
+          ? {
+              ...m,
+              content: parsedFinal.body,
+              followUps: parsedFinal.followUps.length > 0 ? parsedFinal.followUps : undefined,
+              error: errText || undefined,
+              statusText: undefined,
+            }
           : m,
       );
       setMessages(finalMessages);
-      if (accText.trim()) saveCurrentChat(finalMessages, chatId, nextBirth, nextPartner);
+      if (parsedFinal.body.trim()) saveCurrentChat(finalMessages, chatId, nextBirth, nextPartner);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         setMessages((prev) =>
@@ -899,7 +908,9 @@ export function ZiweiChatApp() {
   const lastUserTurn = [...messages].reverse().find((m) => m.role === "user");
   const followUpSuggestions =
     !loading && lastTurn?.role === "assistant" && lastTurn.content && !lastTurn.error
-      ? buildFollowUps(lastUserTurn?.content ?? "", Boolean(activeChartBundle))
+      ? lastTurn.followUps && lastTurn.followUps.length > 0
+        ? lastTurn.followUps
+        : buildFollowUps(lastUserTurn?.content ?? "", Boolean(activeChartBundle))
       : [];
 
   return (

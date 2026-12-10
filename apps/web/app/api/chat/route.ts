@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     sessionId = cleanTrackingId(body?.sessionId);
     conversationId = cleanTrackingId(body?.conversationId);
     ziweiMode = body?.ziweiMode === true;
-    ziweiContext = typeof body?.ziweiContext === "string" ? body.ziweiContext.trim().slice(0, 6000) : "";
+    ziweiContext = typeof body?.ziweiContext === "string" ? body.ziweiContext.trim().slice(0, 9000) : "";
   } catch {
     return new Response("请求体不是合法 JSON", { status: 400 });
   }
