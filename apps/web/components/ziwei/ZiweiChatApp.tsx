@@ -54,6 +54,7 @@ import {
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
   GlassCard,
+  GlassLayer,
   GlassTabs,
   type GlassOptics,
 } from "@/components/liquid-glass";
@@ -83,22 +84,33 @@ const CHATS_STORAGE_KEY = "jl_ziwei_master_chats_v2";
 const SELF_BIRTH_KEY = "jl_ziwei_self_birth_v1";
 
 /**
- * 刘伯温「北极星仪」官方标志（外周天开环 + 倾角黄道环 + 紫微四芒帝星 + 青玉星枢），支持亮/暗双色无损渲染。
+ * 刘伯温「北极星仪」官方标志（外周天开环 + 倾角黄道环 + 紫微四芒帝星 + 青玉星枢），
+ * 支持标准双色线稿与 `jewel` 液态晶雕渐变质感（用于玻璃态图标主视觉）。
  */
 function LiuBowenAstrolabeMark({
   size = 32,
   strokeWidth,
   starColor = "#147D83",
+  variant = "flat",
+  isInk = false,
   className = "",
 }: {
   size?: number;
   strokeWidth?: number;
   starColor?: string;
+  variant?: "flat" | "jewel";
+  isInk?: boolean;
   className?: string;
 }) {
-  const sw = strokeWidth ?? (size <= 28 ? 5.8 : size <= 44 ? 4.4 : 3.2);
+  const uid = React.useId().replace(/:/g, "");
+  const sw = strokeWidth ?? (size <= 28 ? 5.8 : size <= 44 ? 4.4 : 3.6);
   const sw2 = Number((sw * 0.85).toFixed(2));
-  const dotR = sw >= 5 ? 4.8 : 4.0;
+  const dotR = sw >= 5 ? 4.8 : 4.2;
+  const isJewel = variant === "jewel";
+  const ringGradId = `lb-ring-${uid}`;
+  const eclipticGradId = `lb-ecl-${uid}`;
+  const starGradId = `lb-star-${uid}`;
+
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -109,10 +121,59 @@ function LiuBowenAstrolabeMark({
       aria-hidden="true"
       className={`shrink-0 ${className}`}
     >
+      {isJewel && (
+        <defs>
+          <linearGradient id={ringGradId} x1="20" y1="18" x2="108" y2="110" gradientUnits="userSpaceOnUse">
+            {isInk ? (
+              <>
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="52%" stopColor="#C4F1F3" />
+                <stop offset="100%" stopColor="#56C2C7" />
+              </>
+            ) : (
+              <>
+                <stop offset="0%" stopColor="#0E252A" />
+                <stop offset="55%" stopColor="#194B52" />
+                <stop offset="100%" stopColor="#147D83" />
+              </>
+            )}
+          </linearGradient>
+          <linearGradient id={eclipticGradId} x1="16" y1="88" x2="112" y2="38" gradientUnits="userSpaceOnUse">
+            {isInk ? (
+              <>
+                <stop offset="0%" stopColor="#72D9DE" stopOpacity="0.62" />
+                <stop offset="50%" stopColor="#ECFCFC" stopOpacity="0.96" />
+                <stop offset="100%" stopColor="#65D2D8" stopOpacity="0.68" />
+              </>
+            ) : (
+              <>
+                <stop offset="0%" stopColor="#147D83" stopOpacity="0.56" />
+                <stop offset="50%" stopColor="#10343B" stopOpacity="0.92" />
+                <stop offset="100%" stopColor="#1B8F96" stopOpacity="0.62" />
+              </>
+            )}
+          </linearGradient>
+          <linearGradient id={starGradId} x1="44" y1="41" x2="84" y2="87" gradientUnits="userSpaceOnUse">
+            {isInk ? (
+              <>
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="48%" stopColor="#8CF3F6" />
+                <stop offset="100%" stopColor="#26A9B0" />
+              </>
+            ) : (
+              <>
+                <stop offset="0%" stopColor="#2AC0C7" />
+                <stop offset="52%" stopColor="#147D83" />
+                <stop offset="100%" stopColor="#0A5459" />
+              </>
+            )}
+          </linearGradient>
+        </defs>
+      )}
       <path
         d="M104.8 53.8A42 42 0 1 1 83.7 26.9"
         fill="none"
-        stroke="currentColor"
+        stroke={isJewel ? `url(#${ringGradId})` : "currentColor"}
         strokeWidth={sw}
         strokeLinecap="round"
       />
@@ -123,15 +184,27 @@ function LiuBowenAstrolabeMark({
         ry="20.5"
         transform="rotate(-34 64 64)"
         fill="none"
-        stroke="currentColor"
+        stroke={isJewel ? `url(#${eclipticGradId})` : "currentColor"}
         strokeWidth={sw2}
-        strokeOpacity="0.76"
+        strokeOpacity={isJewel ? "1" : "0.76"}
       />
       <path
         d="M64 41C65.6 55.6 70.6 62.4 83.5 64C70.6 65.6 65.6 72.4 64 87C62.4 72.4 57.4 65.6 44.5 64C57.4 62.4 62.4 55.6 64 41Z"
-        fill={starColor}
+        fill={isJewel ? `url(#${starGradId})` : starColor}
       />
-      <circle cx="97.8" cy="38.8" r={dotR} fill={starColor} />
+      {isJewel && (
+        <path
+          d="M64 52C64.9 59.6 67.4 63.1 74 64C67.4 64.9 64.9 68.4 64 76C63.1 68.4 60.6 64.9 54 64C60.6 63.1 63.1 59.6 64 52Z"
+          fill="#FFFFFF"
+          fillOpacity={isInk ? "0.8" : "0.52"}
+        />
+      )}
+      <circle
+        cx="97.8"
+        cy="38.8"
+        r={dotR}
+        fill={isJewel ? `url(#${starGradId})` : starColor}
+      />
     </svg>
   );
 }
@@ -405,20 +478,29 @@ export function ZiweiChatApp() {
 
   const logoOrbOptics = useMemo<GlassOptics>(
     () => ({
-      bendMode: "bezel",
-      bendDepth: 0.52,
-      refraction: 1.9,
-      dispersion: 0.52,
-      zoom: 1.07,
-      rimShine: 0.96,
-      saturation: 1.8,
-      borderColor: isInk ? "#8AE8EC" : "#147D83",
-      borderAlpha: isInk ? 0.34 : 0.16,
-      borderWidth: 0.85,
+      bendMode: "edge",
+      light: 1.35,
+      rim: 1.45,
+      rimWidth: 1.25,
+      bevel: 1.35,
+      fresnel: 1.45,
+      reflection: 1.55,
+      caustic: 1.3,
+      refraction: 1.35,
+      dispersion: 0.42,
+      magnify: 0.14,
+      saturation: 1.65,
+      cursorLight: true,
+      shadow: 1.15,
+      shadowSoftness: 1.25,
+      shadowOffset: 1.1,
+      borderColor: isInk ? "#A6F4F7" : "#FFFFFF",
+      borderAlpha: isInk ? 0.36 : 0.65,
+      borderWidth: 0.9,
       dark: {
-        tintColor: "#112530",
-        tint: 0.28,
-        borderColor: "#8AE8EC",
+        tintColor: "#0E222B",
+        tint: 0.22,
+        borderColor: "#A6F4F7",
         borderAlpha: 0.36,
       },
     }),
@@ -427,20 +509,25 @@ export function ZiweiChatApp() {
 
   const miniLogoOptics = useMemo<GlassOptics>(
     () => ({
-      bendMode: "bezel",
-      bendDepth: 0.5,
-      refraction: 1.5,
-      dispersion: 0.38,
-      rimShine: 0.88,
-      saturation: 1.65,
-      borderColor: isInk ? "#7FDDE2" : "#147D83",
-      borderAlpha: isInk ? 0.3 : 0.14,
+      bendMode: "edge",
+      light: 1.25,
+      rim: 1.35,
+      bevel: 1.2,
+      fresnel: 1.3,
+      reflection: 1.35,
+      caustic: 1.15,
+      refraction: 1.2,
+      dispersion: 0.3,
+      saturation: 1.55,
+      shadow: 0.85,
+      borderColor: isInk ? "#96EEF2" : "#FFFFFF",
+      borderAlpha: isInk ? 0.32 : 0.55,
       borderWidth: 0.8,
       dark: {
-        tintColor: "#12232D",
-        tint: 0.34,
-        borderColor: "#7FDDE2",
-        borderAlpha: 0.3,
+        tintColor: "#0F222C",
+        tint: 0.24,
+        borderColor: "#96EEF2",
+        borderAlpha: 0.32,
       },
     }),
     [isInk],
@@ -944,18 +1031,25 @@ export function ZiweiChatApp() {
           onClick={handleNewChat}
           className="flex items-center gap-2.5 text-left cursor-pointer group"
         >
-          <GlassCard
-            blur={1.2}
-            tint={isInk ? 0.34 : 0.45}
-            optics={miniLogoOptics}
-            className="flex h-10 w-10 items-center justify-center rounded-[14px] transition-transform duration-200 group-hover:scale-105"
+          <div
+            data-glass-host=""
+            className="relative flex h-10 w-10 items-center justify-center rounded-[13px] border border-white/40 bg-white/50 shadow-sm backdrop-blur-md dark:border-white/20 dark:bg-[#132630]/55"
           >
-            <LiuBowenAstrolabeMark
-              size={25}
-              starColor={isInk ? "#56C2C7" : "#147D83"}
-              className={isInk ? "text-[#E6F3F3]" : "text-[#182422]"}
+            <GlassLayer
+              material="clear"
+              tint={isInk ? 0.22 : 0.18}
+              blur={0.6}
+              swell={false}
+              optics={miniLogoOptics}
             />
-          </GlassCard>
+            <LiuBowenAstrolabeMark
+              size={26}
+              strokeWidth={4.2}
+              variant="jewel"
+              isInk={isInk}
+              className="relative z-10"
+            />
+          </div>
           <div>
             <div className="font-display text-[17px] font-semibold leading-none tracking-tight">
               刘伯温
@@ -1325,21 +1419,41 @@ export function ZiweiChatApp() {
           /* 欢迎页：液态玻璃北极星仪晶球 + 静止玻璃年号胶囊 + 液态玻璃浮窗输入框 + 3 张晶透玻璃开场卡 */
           <main className="relative z-10 mx-auto flex w-full max-w-[740px] flex-1 flex-col items-center justify-center px-4 py-7 sm:px-6">
             <div className="relative mb-5 flex items-center justify-center">
-              <GlassCard
-                blur={1.2}
-                tint={isInk ? 0.28 : 0.36}
-                optics={logoOrbOptics}
-                className="flex h-[104px] w-[104px] sm:h-[118px] sm:w-[118px] items-center justify-center rounded-full"
+              {/* 柔和无硬边的纯 DOM 聚光青玉氛围（无 CSS filter，供厚晶液态玻璃折射出自然光晕而无圆形接缝） */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute h-[260px] w-[260px] sm:h-[300px] sm:w-[300px]"
+                style={{
+                  background: isInk
+                    ? "radial-gradient(circle at 46% 42%, rgba(86, 208, 216, 0.34) 0%, rgba(28, 146, 158, 0.16) 24%, rgba(20, 96, 128, 0.06) 46%, transparent 68%)"
+                    : "radial-gradient(circle at 46% 42%, rgba(20, 152, 160, 0.18) 0%, rgba(64, 176, 198, 0.09) 26%, rgba(120, 180, 224, 0.03) 48%, transparent 68%)",
+                }}
+              />
+              {/* 全通道 3D 光学照明（高光/菲涅尔/焦散/色散/触碰凝胶微弹）液态玻璃北极星仪图标 */}
+              <div
+                data-glass-host=""
+                className="relative flex h-[88px] w-[88px] sm:h-[98px] sm:w-[98px] items-center justify-center rounded-[26px] sm:rounded-[30px] border border-white/75 bg-white/60 shadow-lg backdrop-blur-md dark:border-white/25 dark:bg-[#0F2430]/45 select-none"
               >
+                <GlassLayer
+                  material="clear"
+                  tint={isInk ? 0.18 : 0.28}
+                  blur={0.8}
+                  swell={true}
+                  pull={true}
+                  optics={logoOrbOptics}
+                />
                 <LiuBowenAstrolabeMark
-                  size={68}
-                  strokeWidth={3.4}
-                  starColor={isInk ? "#66D5DA" : "#147D83"}
-                  className={`relative w-[62px] h-[62px] sm:w-[70px] sm:h-[70px] ${
-                    isInk ? "text-[#EAF7F7]" : "text-[#172524]"
+                  size={70}
+                  strokeWidth={3.9}
+                  variant="jewel"
+                  isInk={isInk}
+                  className={`relative z-10 w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] ${
+                    isInk
+                      ? "drop-shadow-[0_2px_10px_rgba(86,216,224,0.48)]"
+                      : "drop-shadow-[0_2px_6px_rgba(12,56,64,0.18)]"
                   }`}
                 />
-              </GlassCard>
+              </div>
             </div>
 
             <div className="mb-3">
