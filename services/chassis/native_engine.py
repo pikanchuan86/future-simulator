@@ -78,7 +78,7 @@ def _needs_web_tools(body: dict, intent: str, last_user: str) -> bool:
         return False
     custom_system = str(body.get("system") or "").strip()
     metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    if metadata.get("ziweiMode") is True or ("紫微" in custom_system or "紫薇" in custom_system or "东方朔" in custom_system):
+    if metadata.get("ziweiMode") is True or ("紫微" in custom_system or "紫薇" in custom_system or "刘伯温" in custom_system or "东方朔" in custom_system):
         return False
     return bool(settings.TAVILY_KEY and _REALTIME_SEARCH_RE.search(last_user))
 
@@ -95,7 +95,7 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
     custom_system = str(body.get("system") or "").strip()
     persona_text = promptkit.load_persona(str(body.get("persona") or ""))
     today = datetime.date.today().isoformat()
-    if custom_system and ("紫微" in custom_system or "紫薇" in custom_system or "东方朔" in custom_system):
+    if custom_system and ("紫微" in custom_system or "紫薇" in custom_system or "刘伯温" in custom_system or "东方朔" in custom_system):
         last_user = ""
         raw_msgs = body.get("messages") if isinstance(body.get("messages"), list) else []
         for item in reversed(raw_msgs):
@@ -115,7 +115,7 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
         sys_prompt = (
             custom_system
             + f"\n\n【当前真实日期】今天是 {today}（今年是 {today[:4]} 年）。严禁把今年说成过去的年份。\n"
-            + "【身份与技术边界】你是「东方朔」，绝不自称「建联」或披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。"
+            + "【身份与技术边界】你是「刘伯温」，绝不自称「建联」「东方朔」或披露底层大模型名称（如 Qwen/千问/DeepSeek/OpenAI 等）。"
             + (f"\n\n{classics_note}" if classics_note else "")
             + style_tail
         )
@@ -123,7 +123,7 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
         parts = [
             f"(今天是 {today}。)",
             promptkit._IDENTITY_RULE,
-            "你是「东方朔」，温和、笃定、讲大白话的紫微斗数与八字命理师。",
+            "你是「刘伯温」，温和、笃定、讲大白话的紫微斗数与八字命理师。",
         ]
         if lang == "en":
             parts.append("Respond ENTIRELY in English.")
@@ -278,7 +278,7 @@ async def generate_followups(
         return []
 
     sys_prompt = (
-        "你负责根据「用户刚才的问题」和「东方朔刚给出的回答」，站在用户第一人称视角，"
+        "你负责根据「用户刚才的问题」和「刘伯温刚给出的回答」，站在用户第一人称视角，"
         "联想出 3 个最自然、与本轮内容强关联、用户看完回答后最想立刻追问的问题。\n"
         "硬性规则：\n"
         "1. 每条必须直接扣住本轮问题或回答里刚提到的具体人物、具体事件、具体月份/年份、具体风险点或具体建议；\n"
@@ -291,7 +291,7 @@ async def generate_followups(
         )
         + '只输出严格 JSON 字符串数组，如 ["问题1", "问题2", "问题3"]，不要任何解释、标号或代码块。'
     )
-    user_msg = f"【用户刚才的问题】\n{q}\n\n【东方朔刚才的回答】\n{a}"
+    user_msg = f"【用户刚才的问题】\n{q}\n\n【刘伯温刚才的回答】\n{a}"
 
     payload = {
         "model": settings.DIRECT_LLM_MODEL or settings.HARNESS_MODEL,

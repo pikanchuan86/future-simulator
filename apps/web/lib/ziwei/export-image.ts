@@ -65,7 +65,7 @@ export async function renderAstrolabePng(options: {
   // 顶部标题栏
   ctx.fillStyle = isInk ? "#EBC87D" : "#9E2A2B";
   ctx.font = `700 26px ${fontSans}`;
-  ctx.fillText("东方朔 · 确定性星盘", 36, 52);
+  ctx.fillText("刘伯温 · 确定性星盘", 36, 52);
 
   const schoolMeta = SCHOOLS[chart.schoolConfig.school] ?? SCHOOLS.default;
   ctx.fillStyle = isInk ? "#94a3b8" : "#78716c";
@@ -356,7 +356,7 @@ export async function renderAstrolabePng(options: {
   ctx.fillStyle = isInk ? "#64748b" : "#78716c";
   ctx.font = `400 12.5px ${fontSans}`;
   ctx.fillText(
-    "东方朔（dongfangshuo.vercel.app）｜确定性离线排盘 · 仅供个人探索与复盘参考",
+    "刘伯温（liubowen-ai.vercel.app）｜确定性离线排盘 · 仅供个人探索与复盘参考",
     36,
     height - 32,
   );

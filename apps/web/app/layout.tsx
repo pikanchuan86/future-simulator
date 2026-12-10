@@ -32,27 +32,27 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://dongfangshuo.vercel.app"),
+  metadataBase: new URL("https://liubowen-ai.vercel.app"),
   title: {
-    default: "东方朔",
-    template: "%s · 东方朔",
+    default: "刘伯温",
+    template: "%s · 刘伯温",
   },
   description:
-    "东方朔：坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，紫微八字双盘合参讲透现实取舍。",
+    "刘伯温：坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，紫微八字双盘合参讲透现实取舍。",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "东方朔",
+    title: "刘伯温",
     description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，紫微八字双盘合参讲透现实取舍。",
-    url: "https://dongfangshuo.vercel.app",
-    siteName: "东方朔",
+    url: "https://liubowen-ai.vercel.app",
+    siteName: "刘伯温",
     locale: "zh_CN",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "东方朔",
+    title: "刘伯温",
     description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，紫微八字双盘合参讲透现实取舍。",
   },
 };

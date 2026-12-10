@@ -521,7 +521,7 @@ export function ZiweiChatApp() {
       content: "",
       castSummary,
       synastryNote,
-      statusText: chartForPrompt ? "东方朔正在观盘思量…" : "东方朔正在听你说…",
+      statusText: chartForPrompt ? "刘伯温正在观盘思量…" : "刘伯温正在听你说…",
     };
 
     shouldStickBottomRef.current = true;
@@ -560,7 +560,7 @@ export function ZiweiChatApp() {
       });
 
       if (!res.ok || !res.body) {
-        throw new Error(`暂时连不上东方朔（HTTP ${res.status}）`);
+        throw new Error(`暂时连不上刘伯温（HTTP ${res.status}）`);
       }
 
       const reader = res.body.getReader();
@@ -728,7 +728,7 @@ export function ZiweiChatApp() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `东方朔签文-${targetDate}.png`;
+      a.download = `刘伯温签文-${targetDate}.png`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     } finally {
@@ -751,7 +751,7 @@ export function ZiweiChatApp() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `东方朔原盘-${activeChartBundle.chart.solarDate}.png`;
+      a.download = `刘伯温原盘-${activeChartBundle.chart.solarDate}.png`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     } finally {
@@ -779,7 +779,7 @@ export function ZiweiChatApp() {
           </div>
           <div>
             <div className="font-display text-[17px] font-semibold leading-none tracking-tight">
-              东方朔
+              刘伯温
             </div>
             <div className="mt-1 text-[10.5px] opacity-55">{yearGanzhi} · 紫微观盘</div>
           </div>
@@ -1027,7 +1027,7 @@ export function ZiweiChatApp() {
               size={22}
               className={isInk ? "text-[#E6F3F3]" : "text-[#182422]"}
             />
-            <span className="font-display text-[15.5px] font-semibold tracking-tight">东方朔</span>
+            <span className="font-display text-[15.5px] font-semibold tracking-tight">刘伯温</span>
           </button>
 
           <button
@@ -1083,7 +1083,7 @@ export function ZiweiChatApp() {
               <span
                 className={`h-1.5 w-1.5 rounded-full ${isInk ? "bg-[#56C2C7]" : "bg-[#147D83]"}`}
               />
-              <span>东方朔 · {yearGanzhi}</span>
+              <span>刘伯温 · {yearGanzhi}</span>
             </div>
 
             <h1 className="font-display text-[28px] sm:text-[36px] font-semibold tracking-tight text-center leading-tight">
@@ -1214,7 +1214,7 @@ export function ZiweiChatApp() {
                               isInk ? "text-[#6AD1D6]" : "text-[#147D83]"
                             }`}
                           >
-                            东方朔
+                            刘伯温
                           </span>
                         </div>
                         <span
@@ -1521,7 +1521,7 @@ export function ZiweiChatApp() {
                 onClick={() => {
                   setChartModalOpen(false);
                   void sendQuestion(
-                    `东方朔，顺便帮我细看一下我的「${focusPalace.name}」，今年这里有什么讲究？`,
+                    `刘伯温，顺便帮我细看一下我的「${focusPalace.name}」，今年这里有什么讲究？`,
                   );
                 }}
                 className={`rounded-xl px-3.5 py-1.5 font-display font-semibold cursor-pointer shrink-0 ${
@@ -1530,7 +1530,7 @@ export function ZiweiChatApp() {
                     : "bg-[#147D83] text-white shadow-xs"
                 }`}
               >
-                问东方朔这一宫
+                问刘伯温这一宫
               </button>
             </div>
           </div>

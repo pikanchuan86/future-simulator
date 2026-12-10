@@ -134,7 +134,7 @@ export async function POST(req: Request) {
         send({
           type: "status",
           text: ziweiMode
-            ? "东方朔正在观盘思量…"
+            ? "刘伯温正在观盘思量…"
             : routing.kind === "future"
               ? "正在检索公开资料…"
               : "正在回答…",

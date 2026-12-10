@@ -1,4 +1,4 @@
-// 离线生成现代东方极简竖版「东方朔签文卡」PNG（复用官方几何折面标志），零外网依赖。
+// 离线生成现代东方极简竖版「刘伯温签文卡」PNG（复用官方几何折面标志），零外网依赖。
 
 export type VerdictCardInput = {
   question: string;
@@ -141,7 +141,7 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
   ctx.font = '600 20px "PingFang SC", "Noto Sans SC", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`东方朔 · ${input.yearGanzhi}`, W / 2, 206);
+  ctx.fillText(`刘伯温 · ${input.yearGanzhi}`, W / 2, 206);
 
   // 细分隔线
   ctx.strokeStyle = borderInner;
@@ -203,7 +203,7 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
   ctx.textAlign = "center";
   ctx.fillStyle = textSub;
   ctx.font = '400 18px "PingFang SC", "Noto Sans SC", sans-serif';
-  ctx.fillText("坐堂观盘 · 谈人论事 · dongfangshuo.vercel.app", W / 2, H - 96);
+  ctx.fillText("坐堂观盘 · 谈人论事 · liubowen-ai.vercel.app", W / 2, H - 96);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
