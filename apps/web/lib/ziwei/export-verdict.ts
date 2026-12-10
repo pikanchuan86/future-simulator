@@ -1,4 +1,4 @@
-// 离线生成现代东方极简竖版「刘伯温签文卡」PNG（复用官方几何折面标志），零外网依赖。
+// 离线生成现代东方极简竖版「刘伯温签文卡」PNG（复用官方北极星仪标志），零外网依赖。
 
 export type VerdictCardInput = {
   question: string;
@@ -63,38 +63,54 @@ function wrapCjkLines(
   return lines;
 }
 
-function drawJianlianMark(
+function drawAstrolabeMark(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   size: number,
   strokeColor: string,
+  accentColor: string,
 ) {
   ctx.save();
   const scale = size / 128;
   ctx.translate(cx - size / 2, cy - size / 2);
   ctx.scale(scale, scale);
+
+  // 外周天开环（东北方留白呼吸缺口）
   ctx.strokeStyle = strokeColor;
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = "butt";
-  ctx.lineJoin = "miter";
-
+  ctx.lineWidth = 3.4;
+  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(53, 59);
-  ctx.lineTo(20, 78);
-  ctx.lineTo(20, 113);
-  ctx.lineTo(53, 93);
-  ctx.lineTo(53, 41);
-  ctx.lineTo(95, 16);
-  ctx.lineTo(95, 72);
-  ctx.lineTo(66, 89);
+  ctx.arc(64, 64, 42, (-14 * Math.PI) / 180, (-62 * Math.PI) / 180, false);
   ctx.stroke();
 
+  // 倾角黄道椭圆环
+  ctx.save();
+  ctx.translate(64, 64);
+  ctx.rotate((-34 * Math.PI) / 180);
+  ctx.globalAlpha = 0.76;
+  ctx.lineWidth = 2.9;
   ctx.beginPath();
-  ctx.moveTo(66, 50);
-  ctx.lineTo(66, 92);
-  ctx.lineTo(107, 113);
+  ctx.ellipse(0, 0, 53, 20.5, 0, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+
+  // 紫微四芒帝星
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.moveTo(64, 41);
+  ctx.bezierCurveTo(65.6, 55.6, 70.6, 62.4, 83.5, 64);
+  ctx.bezierCurveTo(70.6, 65.6, 65.6, 72.4, 64, 87);
+  ctx.bezierCurveTo(62.4, 72.4, 57.4, 65.6, 44.5, 64);
+  ctx.bezierCurveTo(57.4, 62.4, 62.4, 55.6, 64, 41);
+  ctx.closePath();
+  ctx.fill();
+
+  // 东北青玉星枢
+  ctx.beginPath();
+  ctx.arc(97.8, 38.8, 4.0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 }
 
@@ -133,8 +149,8 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
   ctx.lineWidth = 1;
   ctx.strokeRect(48, 48, W - 96, H - 96);
 
-  // 建联官方几何折面标志
-  drawJianlianMark(ctx, W / 2, 130, 82, markStroke);
+  // 刘伯温官方北极星仪标志
+  drawAstrolabeMark(ctx, W / 2, 130, 88, markStroke, accent);
 
   // 岁次题款
   ctx.fillStyle = accent;

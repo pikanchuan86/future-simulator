@@ -73,18 +73,22 @@ const CHATS_STORAGE_KEY = "jl_ziwei_master_chats_v2";
 const SELF_BIRTH_KEY = "jl_ziwei_self_birth_v1";
 
 /**
- * 建联官方几何折面标志（严格复用 lib/brand.ts 认证路径），支持亮/暗双色无损渲染。
+ * 刘伯温「北极星仪」官方标志（外周天开环 + 倾角黄道环 + 紫微四芒帝星 + 青玉星枢），支持亮/暗双色无损渲染。
  */
-function JianlianFoldMark({
+function LiuBowenAstrolabeMark({
   size = 32,
   strokeWidth,
+  starColor = "#147D83",
   className = "",
 }: {
   size?: number;
   strokeWidth?: number;
+  starColor?: string;
   className?: string;
 }) {
-  const sw = strokeWidth ?? (size <= 28 ? 5.2 : size <= 44 ? 3.8 : 2.5);
+  const sw = strokeWidth ?? (size <= 28 ? 5.8 : size <= 44 ? 4.4 : 3.2);
+  const sw2 = Number((sw * 0.85).toFixed(2));
+  const dotR = sw >= 5 ? 4.8 : 4.0;
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -92,15 +96,32 @@ function JianlianFoldMark({
       height={size}
       viewBox="0 0 128 128"
       fill="none"
-      stroke="currentColor"
-      strokeWidth={sw}
-      strokeLinecap="butt"
-      strokeLinejoin="miter"
       aria-hidden="true"
       className={`shrink-0 ${className}`}
     >
-      <path d="M53 59 20 78V113L53 93V41L95 16V72L66 89" />
-      <path d="M66 50V92L107 113" />
+      <path
+        d="M104.8 53.8A42 42 0 1 1 83.7 26.9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={sw}
+        strokeLinecap="round"
+      />
+      <ellipse
+        cx="64"
+        cy="64"
+        rx="53"
+        ry="20.5"
+        transform="rotate(-34 64 64)"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={sw2}
+        strokeOpacity="0.76"
+      />
+      <path
+        d="M64 41C65.6 55.6 70.6 62.4 83.5 64C70.6 65.6 65.6 72.4 64 87C62.4 72.4 57.4 65.6 44.5 64C57.4 62.4 62.4 55.6 64 41Z"
+        fill={starColor}
+      />
+      <circle cx="97.8" cy="38.8" r={dotR} fill={starColor} />
     </svg>
   );
 }
@@ -775,7 +796,7 @@ export function ZiweiChatApp() {
                 : "border-[#DCE4EE] bg-white text-[#182422] shadow-2xs group-hover:border-[#147D83]/45"
             }`}
           >
-            <JianlianFoldMark size={24} />
+            <LiuBowenAstrolabeMark size={25} starColor={isInk ? "#56C2C7" : "#147D83"} />
           </div>
           <div>
             <div className="font-display text-[17px] font-semibold leading-none tracking-tight">
@@ -1023,8 +1044,9 @@ export function ZiweiChatApp() {
             onClick={handleNewChat}
             className="inline-flex items-center gap-2 cursor-pointer"
           >
-            <JianlianFoldMark
-              size={22}
+            <LiuBowenAstrolabeMark
+              size={24}
+              starColor={isInk ? "#56C2C7" : "#147D83"}
               className={isInk ? "text-[#E6F3F3]" : "text-[#182422]"}
             />
             <span className="font-display text-[15.5px] font-semibold tracking-tight">刘伯温</span>
@@ -1055,7 +1077,7 @@ export function ZiweiChatApp() {
         </button>
 
         {isEmpty ? (
-          /* 欢迎页：官方折面标志居中浮现 + 建联青玉点缀 + 玻璃内嵌输入框 + 3 张建筑感开场卡 */
+          /* 欢迎页：北极星仪居中浮现 + 青玉点缀 + 玻璃内嵌输入框 + 3 张建筑感开场卡 */
           <main className="mx-auto flex w-full max-w-[740px] flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
             <div className="relative mb-5 flex items-center justify-center">
               <div
@@ -1064,10 +1086,11 @@ export function ZiweiChatApp() {
                   isInk ? "bg-[#56C2C7]/12" : "bg-[#147D83]/10"
                 }`}
               />
-              <JianlianFoldMark
+              <LiuBowenAstrolabeMark
                 size={96}
-                strokeWidth={2.5}
-                className={`relative w-[78px] h-[78px] sm:w-[98px] sm:h-[98px] ${
+                strokeWidth={3.2}
+                starColor={isInk ? "#56C2C7" : "#147D83"}
+                className={`relative w-[82px] h-[82px] sm:w-[98px] sm:h-[98px] ${
                   isInk ? "text-[#E6F3F3]" : "text-[#182422]"
                 }`}
               />
@@ -1205,9 +1228,10 @@ export function ZiweiChatApp() {
                       {/* 致敬原建联的 .answer-byline 建筑感细线抬头 */}
                       <div className="flex items-center gap-2.5">
                         <div className="inline-flex items-center gap-1.5 shrink-0">
-                          <JianlianFoldMark
-                            size={19}
-                            className={isInk ? "text-[#56C2C7]" : "text-[#147D83]"}
+                          <LiuBowenAstrolabeMark
+                            size={20}
+                            starColor={isInk ? "#56C2C7" : "#147D83"}
+                            className={isInk ? "text-[#E6F3F3]" : "text-[#182422]"}
                           />
                           <span
                             className={`font-display text-[13.5px] font-semibold ${
@@ -1421,9 +1445,10 @@ export function ZiweiChatApp() {
               }`}
             >
               <div className="flex items-center gap-2">
-                <JianlianFoldMark
-                  size={18}
-                  className={isInk ? "text-[#56C2C7]" : "text-[#147D83]"}
+                <LiuBowenAstrolabeMark
+                  size={20}
+                  starColor={isInk ? "#56C2C7" : "#147D83"}
+                  className={isInk ? "text-[#E6F3F3]" : "text-[#182422]"}
                 />
                 <span className="font-display font-semibold text-[13px]">原盘星象</span>
                 <button
