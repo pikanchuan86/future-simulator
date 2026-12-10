@@ -164,7 +164,7 @@ export function detectClassicPatterns(chart: ZiweiFullChart): DetectedPattern[] 
       palaceName: "命宫/迁移",
       summary: "命宫无主星借对宫太阳太阴，外显灵活善变通，外出/外部舞台比原地守成更易发挥。",
       basis: `命宫[${ming.earthlyBranch}]空宫借对宫[${opp.earthlyBranch}]太阳太阴`,
-      source: "《紫微斗数全书·诸星问答论》",
+      source: "《紫微斗数全书·斗数骨髓赋》（原文作「命无正曜」）",
     });
   }
 
@@ -181,7 +181,7 @@ export function detectClassicPatterns(chart: ZiweiFullChart): DetectedPattern[] 
       palaceName: lumaPalace.name,
       summary: "主「动中生财」，跨城发展、流动业务或主动破局越动越旺。",
       basis: `${lumaPalace.name}[${lumaPalace.earthlyBranch}]禄星与天马同宫`,
-      source: "《紫微斗数全集·禄马交驰》",
+      source: "《紫微斗数全书·诸星问答论·问天马星所主若何》",
     });
   }
 
@@ -196,7 +196,7 @@ export function detectClassicPatterns(chart: ZiweiFullChart): DetectedPattern[] 
       palaceName: "命宫/迁移",
       summary: "天魁天钺分居命迁，逢关键节点常得明暗贵人指点或制度机遇。",
       basis: "命宫与迁移宫分守天魁、天钺",
-      source: "《骨髓赋》",
+      source: "《紫微斗数全书·定贵局》",
     });
   }
 
@@ -208,7 +208,7 @@ export function detectClassicPatterns(chart: ZiweiFullChart): DetectedPattern[] 
       palaceName: "命宫邻宫",
       summary: "父母与兄弟宫分见羊陀夹制，易觉外部约束重、起步阻力大，需以柔克刚。",
       basis: `${prevP.name}、${nextP.name}分见擎羊与陀罗夹命`,
-      source: "《紫微斗数全书·定富贵贫贱十等论》",
+      source: "《紫微斗数全书·论诸星同垣各司所宜分别富贵贫贱夭寿》",
     });
   }
 
@@ -220,7 +220,7 @@ export function detectClassicPatterns(chart: ZiweiFullChart): DetectedPattern[] 
       palaceName: "命宫",
       summary: "自我要求高、易内耗或临门一脚自我怀疑，做事宜设明确截止线、减少反复推翻。",
       basis: `命宫天干(${ming.heavenlyStem})自化忌`,
-      source: "飞星派四化自化诀",
+      source: "飞星派四化自化诀（后世飞星派口诀，非《全书》原文）",
     });
   }
 

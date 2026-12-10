@@ -16,6 +16,7 @@ import httpx
 
 import classics_rag
 import futurecard
+import ganzhi_guard
 import promptkit
 import settings
 import tools
@@ -108,7 +109,7 @@ def _build_messages(body: dict, intent: str, lang: str, research: dict | None) -
         style_tail = (
             "\n\n【输出纪律（务必严格遵守）】"
             "1）首行用 `> 一句话直接点明核心结论`，再分 2-3 个 `### 简短小标题`，每段 2-4 句，严禁四级标题或冗长嵌套列表，全文精炼在 420-620 字；"
-            "2）务必从上方真实公版古籍原文（《滴天髓》《穷通宝鉴》或【本机古籍原典参证】中的《渊海子平》《三命通会》《子平真诠》《紫微斗数全书》等）中挑最贴题的一句点睛：先提书名与逐字完整短句，立刻接一句接地气的大白话译解；严禁删减中间分句拼凑、严禁把特定日时格局诗诀（如「日禄归时」「六甲生人禄在寅」）当成岁运通则，严禁把【紫微现代研读参考】冒充古籍原文引用。"
+            "2）务必从上方真实公版古籍原文（《滴天髓》《穷通宝鉴》或【本机古籍原典参证】中的《渊海子平》《三命通会》《子平真诠》《紫微斗数全书》等）中挑最贴题的一句点睛：先提书名与逐字照抄的连续短句，立刻接一句接地气的大白话译解；不得改字、不得删减中间分句拼接、不得把特定日时格局诗诀（如「日禄归时」「六甲生人禄在寅」）当成岁运通则，严禁把标明「精编参考」的内容当古籍原文引用。"
             if has_chart
             else ""
         )
@@ -479,6 +480,16 @@ async def run_native_loop(client: httpx.AsyncClient, body: dict, emit) -> None:
 
         if not full_text:
             raise ProviderError("Native LLM returned empty output")
+
+        # 确定性干支一致性校验（<1ms）：防止大运干支误写成流年干支（如 2027丁未年误写成 2027庚子年）
+        if intent == "normal" and messages and messages[0].get("role") == "system":
+            sys_ctx = str(messages[0].get("content") or "")
+            if "紫微" in sys_ctx or "八字" in sys_ctx or "刘伯温" in sys_ctx:
+                corrected_text, ganzhi_fixes = ganzhi_guard.verify_and_fix_ganzhi(full_text, sys_ctx)
+                if ganzhi_fixes and corrected_text != full_text:
+                    full_text = corrected_text
+                    run_log["ganzhi_fixes"] = ganzhi_fixes
+                    await emit({"type": "text_replace", "text": full_text})
 
         header = futurecard.extract_future_header(full_text) if intent == "future" else None
         if intent == "future" and not header:

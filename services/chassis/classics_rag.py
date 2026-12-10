@@ -48,6 +48,8 @@ _LIFE_TOPIC_MAP: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
     (re.compile(r"明年|后年|今年|未来|运势|转运|什么时候|时机|哪年"), ("大运", "流年")),
 )
 _BAZI_IN_SYS_RE = re.compile(r"四柱：([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s+([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])")
+_ZIWEI_MAJORS = ("紫微", "天机", "太阳", "武曲", "天同", "廉贞", "天府", "太阴", "贪狼", "巨门", "天相", "天梁", "七杀", "破军")
+_MING_LINE_RE = re.compile(r"· 命宫\[[^\]]*\][^\n]*?:\s*([^|\n]*)")
 _WIKI_NOISE_RE = re.compile(r"<!--[\s\S]*?-->|\{\{[\s\S]*?\}\}|\{\|[\s\S]*?\|\}|'''|''|<[^>]+>")
 
 
@@ -348,17 +350,29 @@ def extract_classics_context(
         if dp_m:
             terms.append(dp_m.group(1))
 
-    if not terms:
-        return ""
-
-    hits = search_classics(terms, book_hint=book_hint, limit=limit, db_path=path)
+    hits: list[dict[str, str]] = []
+    if terms:
+        hits = search_classics(terms, book_hint=book_hint, limit=limit, db_path=path)
     if not hits and book_hint:
         hits = search_classics(terms, book_hint="", limit=limit, db_path=path)
+
+    # 4) 已起紫微盘时，按命宫主星（空宫取所借对宫主星）从《紫微斗数全书》真本补 1 条原文参证；
+    #    库里没有该书（旧库）时自然返回空，不影响八字参证。
+    ming_m = _MING_LINE_RE.search(system_text or "")
+    if ming_m:
+        stars = [st for st in _ZIWEI_MAJORS if st in ming_m.group(1)][:2]
+        zw_terms = (["".join(stars)] if len(stars) == 2 else []) + stars
+        if zw_terms:
+            seen = {h["text"][:32] for h in hits}
+            for h in search_classics(zw_terms, book_hint="紫微斗数全书", limit=1, db_path=path):
+                if h["text"][:32] not in seen:
+                    hits.append(h)
+
     if not hits:
         return ""
 
     lines = [
-        "【本机古籍原典参证（维基文库等公版真实原文。可在关键断语处挑最贴题的一句点睛：必须逐字完整引用，严禁删去中间分句拼接前后句，严禁把特定格局/日时诗诀当成岁运通则；引完立刻翻成通俗大白话）】"
+        "【本机古籍原典参证（维基文库等公版真实原文片段。可在关键断语处挑最贴题的一句点睛：先提书名与短句，立刻翻成通俗大白话。引用须逐字照抄某一条里连续的一段，不得改字、不得删去中间分句拼接、不得把特定格局/日时诗诀当成岁运通则；不贴题则不用，严禁编造或堆砌文言）】"
     ]
     for h in hits:
         loc = f"《{h['book']}》" + (f"·{h['heading']}" if h["heading"] else "")

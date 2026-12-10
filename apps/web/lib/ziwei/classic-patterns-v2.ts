@@ -8,11 +8,10 @@
  * 4. 三方四正会照：命宫 + 财帛 + 官禄 + 迁移
  * 5. 夹宫：命宫前后两宫
  *
- * 主要古籍出处：
- *  - 《紫微斗数全集》（陈抟祖师传，明代刊本）
- *  - 《紫微斗数全书》（罗洪先编，明代刊本）
- *  - 《骨髓赋》《女命骨髓赋》《十二宫诸星得地合格诀》
- *  - 倪师《天纪》紫微斗数讲义
+ * 出处口径（2026-12-10 按维基文库公版《紫微斗数全书》逐条核对）：
+ *  - source 字段只写《紫微斗数全书》里真实存在的篇名；原书用词不同的在括号注明原文写法
+ *  - 原书未见的格局名标「通行格局名」，不得当古籍原句引用
+ *  - description 里的「《全书》云」引文均已在原文中逐字查到
  */
 
 // 基于 MIT 开源 ziwei-doushu 严格三层格局引擎（成立条件 / 加分项 / 破格警示 + 古籍出处）改编
@@ -142,7 +141,7 @@ function detectJunChenQingHui(chart: RefZiweiChart, ming: RefPalace, patterns: P
     description: '紫微入命，左辅右弼同会，帝王得贤臣辅佐，主大富大贵、统御之命。一生贵人不绝，宜走政商高位、跨界领袖之途。',
     palaces: ['命宫'],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·君臣庆会格》',
+    source: '《紫微斗数全书·定贵局》',
   });
 }
 
@@ -172,7 +171,7 @@ function detectZiFu(chart: RefZiweiChart, ming: RefPalace, patterns: Pattern[]) 
       : '紫微天府同宫但未坐命，主一生有贵人贵气依托，但本身不一定大富贵，需看会照吉煞而定。',
     palaces: [ziwei.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·紫府同宫格》',
+    source: '《紫微斗数全书·斗数骨髓赋》',
   });
 }
 
@@ -196,10 +195,10 @@ function detectFuXiangChaoYuan(chart: RefZiweiChart, ming: RefPalace, patterns: 
   patterns.push({
     name: '府相朝垣',
     level: breaking.length ? 'good' : 'excellent',
-    description: '天府天相分守命宫三方四正，文武并济、权印双辉，主一生衣食丰足、地位崇高。古书云"府相朝垣千钟食禄"，常见于政界、企业管理者。',
+    description: '天府天相分守命宫三方四正，文武并济、权印双辉，主一生衣食丰足、地位崇高。《全书·定贵局》列有「府相朝垣」，常见于政界、企业管理者。',
     palaces: [tianfu.name, tianxiang.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·府相朝垣格》',
+    source: '《紫微斗数全书·定贵局》',
   });
 }
 
@@ -231,7 +230,7 @@ function detectYangLiangChangLu(chart: RefZiweiChart, ming: RefPalace, patterns:
     description: '太阳、天梁、文昌、禄存四星齐会命宫三方，号称"科举之星"，主清贵显达、考运极佳，宜走学术、文教、研究、专业认证之路，一生功名易就。',
     palaces: [sun.name, liang.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·阳梁昌禄格》',
+    source: '通行格局名（《紫微斗数全书》原文未见此名，勿作古籍原句引用）',
   });
 }
 
@@ -263,10 +262,10 @@ function detectHuoTanLingTan(chart: RefZiweiChart, ming: RefPalace, patterns: Pa
     patterns.push({
       name: shaName === '火星' ? '火贪格' : '铃贪格',
       level: breaking.length ? 'good' : 'excellent',
-      description: `贪狼遇${shaName}${tan.branch === shaPalace.branch ? '同宫' : '三方会照'}，主突发横财、突如其来的机遇。古书云“贪狼遇火铃，必发横财”，但来得快去得也快，宜见好就收。${breaking.length ? '本盘破格条件已触发，发力打折。' : ''}`,
+      description: `贪狼遇${shaName}${tan.branch === shaPalace.branch ? '同宫' : '三方会照'}，主突发横财、突如其来的机遇。《全书》云“贪狼遇火名为火贵格”，但来得快去得也快，宜见好就收。${breaking.length ? '本盘破格条件已触发，发力打折。' : ''}`,
       palaces: [tan.name, shaPalace.name],
       conditions: { required, bonus, breaking },
-      source: '《紫微斗数骨髓赋》',
+      source: '《紫微斗数全书·女命骨髓赋》（原文作「贪狼遇火名为火贵格」）',
     });
   }
 }
@@ -295,10 +294,10 @@ function detectWuTan(chart: RefZiweiChart, ming: RefPalace, patterns: Pattern[])
   patterns.push({
     name: '武贪格',
     level: breaking.length ? 'good' : 'excellent',
-    description: '武曲贪狼会命，财星与桃花欲望星交辉，古书云"武贪不发少年人"——三十岁后方能厚积薄发。主中年以后大富大贵，财源由人脉、应酬、欲望管理而来，适合金融、投机、销售、娱乐业。',
+    description: '武曲贪狼会命，财星与桃花欲望星交辉，《全书》云"贪狼不发少年郎"——三十岁后方能厚积薄发。主中年以后大富大贵，财源由人脉、应酬、欲望管理而来，适合金融、投机、销售、娱乐业。',
     palaces: [wu.name, tan.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数骨髓赋》',
+    source: '《紫微斗数全书·斗数骨髓赋》',
   });
 }
 
@@ -322,7 +321,7 @@ function detectShaPoLang(chart: RefZiweiChart, ming: RefPalace, patterns: Patter
     description: '七杀、破军、贪狼三星会命，开创闯荡之命格。一生变动多、不甘平凡，宜创业、军警、业务、销售。中年后才能稳定守成，年轻时易因冲动失利。',
     palaces: getSanFangPalaces(chart).filter(p => has.includes(getMajorStarNames(p)[0])).map(p => p.name),
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·杀破狼》',
+    source: '《紫微斗数全书·卷二·命宫》（原文仅「只恐三方杀破狼」一句，并非格局名）',
   });
 }
 
@@ -346,7 +345,7 @@ function detectJiYueTongLiang(chart: RefZiweiChart, ming: RefPalace, patterns: P
     description: '天机太阴天同天梁四星齐入命迁财官，文质彬彬、聪慧善谋。最适合公职、学术、文艺、医疗、服务等需稳定累积的行业，不宜大冒险大投机。',
     palaces: getSanFangPalaces(chart).filter(p => has.some(s => getMajorStarNames(p).includes(s))).map(p => p.name),
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·机月同梁格》',
+    source: '《紫微斗数全书·斗数骨髓赋》',
   });
 }
 
@@ -371,7 +370,7 @@ function detectLianXiang(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '廉贞天相同宫，印绶格局，主秉公处事、清廉之名，宜任公职、行政管理、法务、企划。怕见擎羊化忌，则反主官非。',
     palaces: [lian.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·论立命行限宫歌》',
   });
 }
 
@@ -396,7 +395,7 @@ function detectWuQiSha(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '武曲七杀同宫，将星配财星，主果决刚毅、理财能力强，适合金融、军警、创业。但忌见化忌煞星，否则凶险。一生奋斗、积财但操心。',
     palaces: [wu.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·定富贵贫贱十等论》',
   });
 }
 
@@ -419,7 +418,7 @@ function detectTongLiang(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '天同天梁同宫，福星与荫星共会，主宽厚和善、乐于助人，宜医疗、教育、宗教、社会公益。但偏温和保守，难成大富大贵之局。',
     palaces: [tong.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·定富贵贫贱十等论》',
   });
 }
 
@@ -434,7 +433,7 @@ function detectRiYueTongGong(chart: RefZiweiChart, patterns: Pattern[]) {
   const required = [`太阳太阴同入${BRANCH_NAMES[sun.branch]}宫`];
   const bonus: string[] = [];
   const breaking: string[] = [];
-  if (sun.branch === 7) bonus.push('未宫日月同辉（古书云未宫日月双美）');
+  if (sun.branch === 7) bonus.push('未宫日月同辉（传统说法：未宫日月双美）');
   if (sanFangAllStars(chart).has('文昌') && sanFangAllStars(chart).has('文曲')) bonus.push('昌曲会照');
   if (hasShaInPalace(sun, SHA_HARD)) breaking.push('日月宫煞星同坐');
 
@@ -444,7 +443,7 @@ function detectRiYueTongGong(chart: RefZiweiChart, patterns: Pattern[]) {
     description: `太阳太阴于${BRANCH_NAMES[sun.branch]}宫同宫，阴阳平衡，文武兼备。主异性缘佳、事业顺遂、名声远播。${sun.branch === 7 ? '未宫日月双美尤佳。' : '丑宫日月同宫力量较平。'}`,
     palaces: [sun.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·论诸星同垣各司所宜分别富贵贫贱夭寿》',
   });
 }
 
@@ -474,7 +473,7 @@ function detectRiYueJiaMing(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '太阳太阴分居命宫两侧夹照，光明磊落，一生贵人相助，事业蓬勃。男主官贵，女主旺夫兴家。日月须不落陷方为真夹。',
     palaces: [sunPalace.name, moonPalace.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·日月夹命》',
+    source: '《紫微斗数全书·定贵局》',
   });
 }
 
@@ -500,7 +499,7 @@ function detectJuRiTongGong(chart: RefZiweiChart, patterns: Pattern[]) {
     description: `巨门太阳同${BRANCH_NAMES[ju.branch]}宫，太阳化解巨门暗曜，主以口才、传媒、外语、专业立业。寅宫为佳，申宫力减。怕巨门化忌则官非。`,
     palaces: [ju.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·巨日同宫》',
+    source: '《紫微斗数全书·斗数骨髓赋》',
   });
 }
 
@@ -523,7 +522,7 @@ function detectShiZhongYinYu(chart: RefZiweiChart, ming: RefPalace, patterns: Pa
     description: '巨门坐命子午，外表平凡而内蕴才学。早年默默无闻、中年方显贵气，宜走专业、研究、口才、传媒。需有禄权或文昌相助方能"凿石见玉"。',
     palaces: ['命宫'],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数骨髓赋·石中隐玉》',
+    source: '《紫微斗数全书·斗数骨髓赋》',
   });
 }
 
@@ -548,7 +547,7 @@ function detectMingZhuChuHai(chart: RefZiweiChart, ming: RefPalace, patterns: Pa
     description: '命未空宫，对宫丑宫日月同辉拱照，号"明珠出海"。主出生平凡、后天努力出头，宜远赴他乡、学术研究或大公司高位，主大富大贵。',
     palaces: ['命宫', dui.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全集·明珠出海》',
+    source: '《紫微斗数全书·定贵局》',
   });
 }
 
@@ -571,7 +570,7 @@ function detectZiWeiInMing(chart: RefZiweiChart, ming: RefPalace, patterns: Patt
     description: '紫微独坐命宫，帝王之星，自尊心强、有领导魅力。但紫微最忌"在野孤君"——若无左右辅弼相会，反成孤高自傲、易招毁谤。',
     palaces: ['命宫'],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·诸星问答论·问紫微所主若何》',
   });
 }
 
@@ -593,10 +592,10 @@ function detectFuBiJiaMing(chart: RefZiweiChart, patterns: Pattern[]) {
   patterns.push({
     name: '辅弼夹命',
     level: 'excellent',
-    description: '左辅右弼夹命，传统论述认为此格象征贵人相助与福厚特质。适合走仕途、大企业管理等能发挥组织才能的方向。古书云"左辅右弼，终身福厚"——强调此格在组织协调中的优势。',
+    description: '左辅右弼夹命，传统论述认为此格象征贵人相助与福厚特质。适合走仕途、大企业管理等能发挥组织才能的方向。此格强调组织协调中的优势。',
     palaces: ['命宫', prev.name, next.name],
     conditions: { required, bonus, breaking },
-    source: '《紫微斗数全书·辅弼夹命》',
+    source: '《紫微斗数全书·太微赋》（原文作「辅弼夹帝」）',
   });
 }
 
@@ -613,10 +612,10 @@ function detectChangQuJiaMing(chart: RefZiweiChart, patterns: Pattern[]) {
   patterns.push({
     name: '昌曲夹命',
     level: 'excellent',
-    description: '文昌文曲夹命宫，主聪明俊秀、文采斐然，宜走文教、学术、艺术、写作。古书云"昌曲夹命主科甲"，最利考运。',
+    description: '文昌文曲夹命宫，主聪明俊秀、文采斐然，宜走文教、学术、艺术、写作。《全书》云"昌曲夹命最为奇"，最利考运。',
     palaces: ['命宫', prev.name, next.name],
     conditions: { required: ['文昌文曲分居命宫前后两宫'] },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·论诸星同垣各司所宜分别富贵贫贱夭寿》',
   });
 }
 
@@ -634,7 +633,7 @@ function detectKuiYueJiaMing(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '天魁天钺夹命，男称天乙、女称玉堂，一生贵人提携。考试、求职、关键时刻常有意外贵人相助。',
     palaces: ['命宫', prev.name, next.name],
     conditions: { required: ['天魁天钺分居命宫前后两宫'] },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·论诸星同垣各司所宜分别富贵贫贱夭寿》',
   });
 }
 
@@ -652,13 +651,13 @@ function detectShuangLuChaoYuan(chart: RefZiweiChart, ming: RefPalace, patterns:
   patterns.push({
     name: '双禄朝垣',
     level: 'excellent',
-    description: '化禄、禄存同会命宫三方四正，财源涌动、衣食丰足。古书云"双禄朝垣，富比陶朱"，主一生不愁财，多有正财横财兼得。',
+    description: '化禄、禄存同会命宫三方四正，财源涌动、衣食丰足。主一生不愁财，多有正财横财兼得。',
     palaces: sanFang.map(p => p.name),
     conditions: {
       required: ['化禄会照三方四正', '禄存会照三方四正'],
       breaking: hasShaInPalace(ming, SHA_KONG) ? ['命坐空劫（双禄遇空，财来财去）'] : undefined,
     },
-    source: '《紫微斗数全书·双禄朝垣》',
+    source: '《紫微斗数全书·论诸星同垣各司所宜分别富贵贫贱夭寿》（原文作「双禄守命」「双禄重逢」）',
   });
 }
 
@@ -681,7 +680,7 @@ function detectSanQiJiaHui(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '化禄、化权、化科三吉化齐会命宫三方四正，号称"三奇加会"。主一生功名、财富、贵人三全，是紫微斗数最高吉格之一。',
     palaces: sanFangPalaces.map(p => p.name),
     conditions: { required: ['化禄、化权、化科三吉化齐会命宫三方四正'] },
-    source: '《紫微斗数全书·三奇加会》',
+    source: '《紫微斗数全书·定贵局》（原文作「科权禄拱」）',
   });
 }
 
@@ -696,7 +695,7 @@ function detectHuaLuRuMing(chart: RefZiweiChart, ming: RefPalace, patterns: Patt
     description: `${huaLuStar.name}化禄坐命，主生财顺利、人缘佳、机缘多。${huaLuStar.name === '武曲' ? '武曲化禄属正财，宜实业、金融。' : huaLuStar.name === '太阴' ? '太阴化禄属阴财、不动产。' : huaLuStar.name === '贪狼' ? '贪狼化禄属人脉财、桃花财。' : ''}`,
     palaces: ['命宫'],
     conditions: { required: [`${huaLuStar.name}化禄坐命宫`] },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·诸星问答论·问化禄星所主若何》',
   });
 }
 
@@ -719,7 +718,7 @@ function detectHuaJiRuMingQian(chart: RefZiweiChart, patterns: Pattern[]) {
         : `${jiStar.name}化忌坐迁移宫，外出、远行、人际关系易有波折，宜守不宜动。`,
       palaces: [palace.name],
       conditions: { required: [`${jiStar.name}化忌坐${inMing ? '命' : '迁'}宫`] },
-      source: '《紫微斗数全书》',
+      source: '《紫微斗数全书·诸星问答论·问化忌星所主若何》',
     });
   }
 }
@@ -740,10 +739,10 @@ function detectYangTuoJiaJi(chart: RefZiweiChart, patterns: Pattern[]) {
     patterns.push({
       name: '羊陀夹忌',
       level: 'caution',
-      description: '化忌坐命，左右擎羊陀罗夹命，古书云"羊陀夹忌为败局"，主一生劳碌奔波、坎坷不顺、身心俱疲。需以德行修养与积极做事化解，凡事谨慎为上。',
+      description: '化忌坐命，左右擎羊陀罗夹命，《全书》云"羊陀夹忌为败局"，主一生劳碌奔波、坎坷不顺、身心俱疲。需以德行修养与积极做事化解，凡事谨慎为上。',
       palaces: ['命宫', prev.name, next.name],
       conditions: { required: ['化忌坐命', '擎羊陀罗分居命宫前后两宫'] },
-      source: '《紫微斗数骨髓赋·羊陀夹忌》',
+      source: '《紫微斗数全书·论诸星同垣各司所宜分别富贵贫贱夭寿》',
     });
     return;
   }
@@ -763,7 +762,7 @@ function detectHuoLingJiaMing(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '火星铃星分居命宫前后两宫夹命，主性急、易冲动、突发意外或纠纷。需培养耐性、避免冲动决策。',
     palaces: ['命宫', prev.name, next.name],
     conditions: { required: ['火星铃星分居命宫前后两宫'] },
-    source: '《紫微斗数全书》',
+    source: '《紫微斗数全书·论诸星同垣各司所宜分别富贵贫贱夭寿》',
   });
 }
 
@@ -778,10 +777,10 @@ function detectKongJieJiaMing(chart: RefZiweiChart, patterns: Pattern[]) {
   patterns.push({
     name: '空劫夹命',
     level: 'caution',
-    description: '地空地劫夹命，主财来财去、思想脱俗、易遁入宗教哲学。古书云"空劫夹命，财不聚"。宜技艺、宗教、研究等不重物质之业。',
+    description: '地空地劫夹命，主财来财去、思想脱俗、易遁入宗教哲学。传统说法认为此格财不易聚。宜技艺、宗教、研究等不重物质之业。',
     palaces: ['命宫', prev.name, next.name],
     conditions: { required: ['地空地劫分居命宫前后两宫'] },
-    source: '《紫微斗数全书》',
+    source: '通行格局名（《紫微斗数全书》原文未见此名，勿作古籍原句引用）',
   });
 }
 
@@ -796,7 +795,7 @@ function detectLianShaYang(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '廉贞、七杀、擎羊三星会照命宫三方，传统论述中标记为需要特别关注的组合。此格在大限流年触发时提醒保持谨慎态度：驾驶安全、人际和平、医疗决策需理性——强调主动管理而非消极宿命。',
     palaces: ['命宫'],
     conditions: { required: ['廉贞、七杀、擎羊三星会照三方四正'] },
-    source: '《紫微斗数全书·廉杀羊》',
+    source: '通行格局名（《紫微斗数全书》原文未见此名，勿作古籍原句引用）',
   });
 }
 
@@ -811,7 +810,7 @@ function detectJuHuoYang(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '巨门、火星、擎羊三星会照，传统古籍记载此格为需要警惕之组合（古文"终身缢死"为宿命论表述，今已不适用）。现代理解为：此组合象征直言易触发冲突、情绪激烈时需要自我觉察。修养方向是：练习温和表达、主动化解对立、培养情绪管理。',
     palaces: ['命宫'],
     conditions: { required: ['巨门、火星、擎羊三星会照三方四正'] },
-    source: '《紫微斗数骨髓赋·巨火羊》',
+    source: '《紫微斗数全书·斗数骨髓赋》（原文作「巨火擎羊」）',
   });
 }
 
@@ -826,7 +825,7 @@ function detectLingChangTuoWu(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '铃星、文昌、陀罗、武曲四星齐会，传统古籍记载此为需要特别关注之组合（古文"限至投河"为宿命论表述，非现代理解）。现代建议为：此组合在大限流年触发时，提醒理性处理重大决策、关注情绪波动、维持生活的稳定性——强调主动管理而非消极等待。',
     palaces: ['命宫'],
     conditions: { required: ['铃星、文昌、陀罗、武曲四星会照三方四正'] },
-    source: '《紫微斗数骨髓赋·铃昌陀武》',
+    source: '《紫微斗数全书·斗数骨髓赋》（原文作「铃昌罗武」）',
   });
 }
 
@@ -843,10 +842,10 @@ function detectMaTouDaiJian(chart: RefZiweiChart, ming: RefPalace, patterns: Pat
   patterns.push({
     name: '马头带箭',
     level: bonus.length ? 'good' : 'caution',
-    description: '擎羊于午宫坐命，号"马头带箭"，古书云"威镇边疆"。此格象征果决行动力与竞争精神，适合需要执行力与果敢决策的职业方向。传统论述同时提醒此格需要配合吉利星曜才能最优发挥——强调组合影响而非单星独论。',
+    description: '擎羊于午宫坐命，号"马头带箭"，（《全书》另有「贪武同行威镇边夷」之句，与此格不同，勿混引。）此格象征果决行动力与竞争精神，适合需要执行力与果敢决策的职业方向。传统论述同时提醒此格需要配合吉利星曜才能最优发挥——强调组合影响而非单星独论。',
     palaces: ['命宫'],
     conditions: { required, bonus },
-    source: '《紫微斗数骨髓赋·马头带箭》',
+    source: '《紫微斗数全书·论诸星同垣各司所宜分别富贵贫贱夭寿》',
   });
 }
 
@@ -904,7 +903,7 @@ function detectHuaLuRuCai(chart: RefZiweiChart, patterns: Pattern[]) {
     description: `${luStar.name}化禄入财帛宫，主财源畅通、收入稳定。倪师讲化禄是「正财」象征——这个化禄星所代表的能力（${luStar.name}的核心特质）是你赚钱的主轴。配禄存或天马则财源更广。`,
     palaces: ['财帛'],
     conditions: { required: [`${luStar.name}化禄入财帛宫`] },
-    source: '《紫微斗数全书·四化论》',
+    source: '《紫微斗数全书·诸星问答论·问化禄星所主若何》',
   });
 }
 
@@ -920,7 +919,7 @@ function detectHuaQuanRuGuan(chart: RefZiweiChart, patterns: Pattern[]) {
     description: `${quanStar.name}化权入官禄宫，主事业有掌控力、能担当独当一面的职位。化权代表权力与执行力——${quanStar.name}化权说明你在事业上能成为决策者或核心执行者，宜走管理或技术权威路线。`,
     palaces: ['官禄'],
     conditions: { required: [`${quanStar.name}化权入官禄宫`] },
-    source: '《紫微斗数全书·四化论》',
+    source: '《紫微斗数全书·诸星问答论·问化权星所主若何》',
   });
 }
 
@@ -958,7 +957,7 @@ function detectJiYueTongLiangPartial(chart: RefZiweiChart, ming: RefPalace, patt
     description: `机月同梁需天机、太阴、天同、天梁四星齐会三方四正方为完整真格；本盘只会齐其中 3 颗（${has.join('、')}），缺${missing.join('、')}未会，并非完整真格，力量减一档。文质带谋，宜公职、教研、医疗、服务等靠积累与稳定的行业，关键看缺位星与四化的配合。`,
     palaces: getSanFangPalaces(chart).filter(p => has.some(s => getMajorStarNames(p).includes(s))).map(p => p.name),
     conditions: { required: [`三方四正会${has.join('、')}（机月同梁缺${missing.join('、')}）`] },
-    source: '《紫微斗数全书·机月同梁格》',
+    source: '《紫微斗数全书·斗数骨髓赋》',
   });
   void ming;
 }
@@ -992,7 +991,7 @@ function detectFuBiTongHui(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '左辅右弼同会命宫三方四正，主一生贵人不绝、人缘极佳。最宜领导岗位与团队合作型工作。倪师说「辅弼夹命，平生贵人多」——你不是单打独斗的命，要善用人际网络。',
     palaces: ['命宫'],
     conditions: { required: ['左辅、右弼同会命宫三方四正'] },
-    source: '《紫微斗数全书·辅弼论》',
+    source: '《紫微斗数全书·诸星问答论·问左辅所主若何》',
   });
 }
 
@@ -1006,7 +1005,7 @@ function detectKuiYueTongHui(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '天魁天钺同会命宫三方四正，主"天乙贵人"加持，关键时刻总有贵人提携。倪师说「魁钺夹命，必为贵人」——遇到困难时身边会出现得力相助者，宜主动维护人脉。',
     palaces: ['命宫'],
     conditions: { required: ['天魁、天钺同会命宫三方四正'] },
-    source: '《紫微斗数全书·魁钺论》',
+    source: '《紫微斗数全书·诸星问答论·问天魁天钺星所主若何》',
   });
 }
 
@@ -1027,7 +1026,7 @@ function detectKeQuanShuangHui(chart: RefZiweiChart, patterns: Pattern[]) {
     description: '化科 + 化权 同会三方四正，主名权双美——既有学识/名声（科），又有掌控力（权），宜走"专业权威"路线（如医生、律师、教授、技术骨干），名利双收且根基扎实。',
     palaces: ['命宫'],
     conditions: { required: ['化科、化权同会命宫三方四正'] },
-    source: '《紫微斗数全书·四化会照》',
+    source: '《紫微斗数全书·定贵局》（原文作「科权禄拱」）',
   });
 }
 

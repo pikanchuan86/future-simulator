@@ -98,5 +98,43 @@ class ClassicsRagTests(unittest.TestCase):
             self.assertEqual(zw_hits[0]["book"], "紫微斗数全书")
 
 
+class ZiweiQuanshuRagTests(unittest.TestCase):
+    def test_ming_palace_stars_pull_quanshu_passage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / "lib"
+            lib.mkdir()
+            (lib / "紫微斗数全书.md").write_text(
+                "### 诸星问答论\n\n廉贞贪狼同宫于巳亥，主为人多遇淫奔，此为原文测试段落，须够长才入库。\n",
+                encoding="utf-8",
+            )
+            (lib / "三命通会.md").write_text(
+                "# 论日柱\n\n癸亥日丙辰时，柱无甲木破损官库，贵，此为测试段落须够长入库。\n",
+                encoding="utf-8",
+            )
+            db = Path(tmp) / "classics.db"
+            stats = classics_rag.build_classics_db(lib, db)
+            self.assertEqual(stats["books"], 2)
+            ctx = classics_rag.extract_classics_context(
+                "今年怎么样？",
+                "四柱：丙寅 丁酉 癸亥 丙辰\n· 命宫[癸巳](大限3-12): 空宫（实借对宫亥宫[迁移]：廉贞、贪狼） | 辅煞:火星",
+                db_path=db,
+            )
+            self.assertIn("《紫微斗数全书》", ctx)
+            self.assertIn("廉贞贪狼", ctx)
+            self.assertIn("逐字照抄", ctx)
+
+    def test_no_ming_line_keeps_old_behaviour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / "lib"
+            lib.mkdir()
+            (lib / "紫微斗数全书.md").write_text(
+                "### 太微赋\n\n廉贞贪狼同宫于巳亥，此为原文测试段落，须够长才入库，再多写几个字。\n",
+                encoding="utf-8",
+            )
+            db = Path(tmp) / "classics.db"
+            classics_rag.build_classics_db(lib, db)
+            self.assertEqual(classics_rag.extract_classics_context("你好", "", db_path=db), "")
+
+
 if __name__ == "__main__":
     unittest.main()

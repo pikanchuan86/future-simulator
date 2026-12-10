@@ -366,12 +366,22 @@ test("Layer 1+2 classics integration: 120 Qiongtong cells, strict 3-layer patter
 
   const sys = buildMasterSystemContext(chart, null);
   assert.match(sys, /子平八字双盘合参/);
-  assert.match(sys, /紫微现代研读参考/);
-  assert.doesNotMatch(sys, /紫微原典匹配（真实公版古籍/);
+  assert.match(sys, /紫微要义参考（现代白话精编，非古籍原文/);
+  assert.doesNotMatch(sys, /紫微原典匹配|真实公版古籍/);
+  assert.match(sys, /- 精编参考·/);
+  // 引用纪律：只许逐字引原文连续片段，示例本身也必须是《子平真诠》原文
+  assert.match(sys, /逐字照抄/);
+  assert.match(sys, /印绶遇财，运喜劫地，官印亦亨，财乡则忌/);
+  // 格局出处只写《全书》里真实存在的篇名或标通行格局名
+  for (const pt of patterns) {
+    if (pt.source) assert.doesNotMatch(pt.source, /紫微斗数全集|君臣庆会格》|紫府同宫格》|阳梁昌禄格》/);
+  }
 
-  // 确认穷通宝鉴无明显 OCR 错字（噼甲/为隹/不忌淤）
+  // 确认穷通宝鉴无明显 OCR 错字（噼甲/为隹/不忌淤），滴天髓丙火为原文「甲来焚灭」
   const qtAll = Object.values(QIONGTONG_120).join("");
   assert.ok(!qtAll.includes("噼甲") && !qtAll.includes("为隹") && !qtAll.includes("不忌淤"));
+  const bingBazi = analyzeBaziFromChart("壬申 癸卯 丙午 甲辰");
+  assert.ok(bingBazi && bingBazi.ditiansui.includes("甲来焚灭"));
 
   // 流式安全拆分动态追问（不闪现半截标签，完整 JSON 和行列表都可提取）
   const streaming = splitMasterFollowUps("这是正文。\n<<<FOL");
