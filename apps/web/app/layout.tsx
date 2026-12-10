@@ -28,31 +28,31 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#faf9f6",
+  themeColor: "#f7f9fc",
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://jianlian.site"),
   title: {
-    default: "紫薇大师",
-    template: "%s · 紫薇大师",
+    default: "建联大师",
+    template: "%s · 建联大师",
   },
   description:
-    "紫薇大师：坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，像大师面对面讲透现实取舍。",
+    "建联大师：坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，像大师面对面讲透现实取舍。",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "紫薇大师",
+    title: "建联大师",
     description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，讲透现实取舍。",
     url: "https://jianlian.site",
-    siteName: "紫薇大师",
+    siteName: "建联大师",
     locale: "zh_CN",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "紫薇大师",
+    title: "建联大师",
     description: "坐堂观盘、谈人论事。直接对话报上生辰，离线精准排盘，讲透现实取舍。",
   },
 };

@@ -259,7 +259,7 @@ test("parseBirthFromText extracts solar/lunar dates, hours, shichen, and gender 
 
   // 未起盘与已起盘的大师提示词
   const noChartPrompt = buildMasterSystemContext(null, null, "已提供日期 1992-03-22");
-  assert.match(noChartPrompt, /紫薇大师/);
+  assert.match(noChartPrompt, /建联大师/);
   assert.match(noChartPrompt, /严禁自己瞎编/);
 
   const chart = computeFullZiwei(birthHintToInput(split.complete));

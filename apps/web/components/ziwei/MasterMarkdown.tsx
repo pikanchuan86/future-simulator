@@ -11,10 +11,10 @@ type Props = {
 };
 
 /**
- * 专为手机端中文阅读打磨的「紫微先生」排版渲染器：
- * - 不使用粗糙的默认 Tailwind prose（窄屏缩进大、标题突兀、易漏出 `**`）；
- * - 统一 15.5px 字号 + 1.82 行高 + 朱砂细线小节标题 + 紧贴左缘的无废白列表 + 引言结论卡；
- * - 自动修复中文全角标点旁的 `**加粗**` 解析边界，确保手机屏幕零原始星号。
+ * 专为手机与桌面中文深度阅读打磨的「建联大师」排版渲染器：
+ * - 延续建联青玉（#147D83）与冰雾玄墨美学，取代粗糙默认 Tailwind prose；
+ * - 15.5px / 1.82 舒适行高 + 左侧青玉细线章节标题 + 冰雾结论卡 + 紧凑无浪费缩进列表；
+ * - 预处理中文全角标点旁的 `**加粗**`，保证 100% 零原始星号外泄。
  */
 export function MasterMarkdown({ content, isInk }: Props) {
   const normalized = useMemo(() => normalizeChineseMarkdown(content), [content]);
@@ -28,8 +28,8 @@ export function MasterMarkdown({ content, isInk }: Props) {
       ),
       h1: ({ children }) => (
         <h2
-          className={`mt-6 first:mt-0 mb-2 font-serif-cn text-[16.5px] sm:text-[17.5px] font-bold leading-snug tracking-wide border-l-[3px] pl-2.5 ${
-            isInk ? "border-[#EBC87D] text-[#F5EFE2]" : "border-[#9E2A2B] text-[#1F1915]"
+          className={`mt-6 first:mt-0 mb-2 font-display text-[16.5px] sm:text-[17.5px] font-semibold leading-snug tracking-tight border-l-[3px] pl-2.5 ${
+            isInk ? "border-[#56C2C7] text-[#F1F5F9]" : "border-[#147D83] text-[#14202C]"
           }`}
         >
           {children}
@@ -37,8 +37,8 @@ export function MasterMarkdown({ content, isInk }: Props) {
       ),
       h2: ({ children }) => (
         <h3
-          className={`mt-6 first:mt-0 mb-2 font-serif-cn text-[16px] sm:text-[17px] font-bold leading-snug tracking-wide border-l-[3px] pl-2.5 ${
-            isInk ? "border-[#EBC87D] text-[#F5EFE2]" : "border-[#9E2A2B] text-[#1F1915]"
+          className={`mt-6 first:mt-0 mb-2 font-display text-[16px] sm:text-[17px] font-semibold leading-snug tracking-tight border-l-[3px] pl-2.5 ${
+            isInk ? "border-[#56C2C7] text-[#F1F5F9]" : "border-[#147D83] text-[#14202C]"
           }`}
         >
           {children}
@@ -46,8 +46,8 @@ export function MasterMarkdown({ content, isInk }: Props) {
       ),
       h3: ({ children }) => (
         <h4
-          className={`mt-5 first:mt-0 mb-2 font-serif-cn text-[15.5px] sm:text-[16px] font-bold leading-snug tracking-wide border-l-2 pl-2.5 ${
-            isInk ? "border-[#EBC87D]/85 text-[#F3EBD8]" : "border-[#9E2A2B]/85 text-[#241D18]"
+          className={`mt-5 first:mt-0 mb-2 font-display text-[15.5px] sm:text-[16px] font-semibold leading-snug tracking-tight border-l-2 pl-2.5 ${
+            isInk ? "border-[#56C2C7]/85 text-[#E8F1F5]" : "border-[#147D83]/85 text-[#182532]"
           }`}
         >
           {children}
@@ -55,25 +55,25 @@ export function MasterMarkdown({ content, isInk }: Props) {
       ),
       h4: ({ children }) => (
         <h5
-          className={`mt-3.5 mb-0.5 text-[15px] font-semibold leading-snug ${
-            isInk ? "text-[#EBC87D]" : "text-[#8C2D2E]"
+          className={`mt-3.5 mb-1 text-[15px] font-semibold leading-snug ${
+            isInk ? "text-[#6AD1D6]" : "text-[#0F696E]"
           }`}
         >
           {children}
         </h5>
       ),
       strong: ({ children }) => (
-        <strong className={`font-semibold ${isInk ? "text-[#F8F3E6]" : "text-[#1A1410]"}`}>
+        <strong className={`font-semibold ${isInk ? "text-[#F8FAFC]" : "text-[#0F172A]"}`}>
           {children}
         </strong>
       ),
       em: ({ children }) => (
-        <em className={`not-italic ${isInk ? "text-[#EBC87D]" : "text-[#8C2D2E]"}`}>{children}</em>
+        <em className={`not-italic ${isInk ? "text-[#6AD1D6]" : "text-[#147D83]"}`}>{children}</em>
       ),
       ul: ({ children }) => (
         <ul
-          className={`my-1.5 space-y-2 pl-[18px] list-disc ${
-            isInk ? "marker:text-[#EBC87D]/70" : "marker:text-[#9E2A2B]/65"
+          className={`my-2 space-y-2 pl-[18px] list-disc ${
+            isInk ? "marker:text-[#56C2C7]/80" : "marker:text-[#147D83]/75"
           }`}
         >
           {children}
@@ -81,8 +81,8 @@ export function MasterMarkdown({ content, isInk }: Props) {
       ),
       ol: ({ children }) => (
         <ol
-          className={`my-1.5 space-y-2 pl-[20px] list-decimal marker:font-serif-cn marker:text-[13.5px] ${
-            isInk ? "marker:text-[#EBC87D]/75" : "marker:text-[#8C7B68]"
+          className={`my-2 space-y-2 pl-[20px] list-decimal marker:font-mono marker:text-[13px] ${
+            isInk ? "marker:text-[#56C2C7]/80" : "marker:text-[#64748B]"
           }`}
         >
           {children}
@@ -95,22 +95,22 @@ export function MasterMarkdown({ content, isInk }: Props) {
       ),
       blockquote: ({ children }) => (
         <blockquote
-          className={`my-3.5 rounded-xl border-l-[3px] px-3.5 py-2.5 text-[15px] leading-[1.78] ${
+          className={`my-3.5 rounded-xl border border-l-[3px] px-4 py-3 text-[15px] leading-[1.78] ${
             isInk
-              ? "border-[#EBC87D] bg-[#161B26] text-[#F1EAE0]"
-              : "border-[#9E2A2B] bg-[#F4EFE5] text-[#2C241E]"
+              ? "border-white/[0.06] border-l-[#56C2C7] bg-[#142028] text-[#EDF5F7]"
+              : "border-[#DCE8EB] border-l-[#147D83] bg-[#EFF7F8]/85 text-[#172630]"
           }`}
         >
           <div>{children}</div>
         </blockquote>
       ),
       hr: () => (
-        <hr className={`my-4 border-0 border-t ${isInk ? "border-white/10" : "border-[#E6DFD2]"}`} />
+        <hr className={`my-4 border-0 border-t ${isInk ? "border-white/10" : "border-[#E3EAF2]"}`} />
       ),
       table: ({ children }) => (
         <div
-          className={`my-2 w-full overflow-x-auto rounded-xl border ${
-            isInk ? "border-white/10 bg-[#141822]" : "border-[#E4DDD0] bg-white"
+          className={`my-2.5 w-full overflow-x-auto rounded-xl border ${
+            isInk ? "border-white/10 bg-[#131B22]" : "border-[#DCE4EE] bg-white"
           }`}
         >
           <table className="w-full border-collapse text-left text-[13.5px] leading-relaxed">
@@ -120,10 +120,10 @@ export function MasterMarkdown({ content, isInk }: Props) {
       ),
       th: ({ children }) => (
         <th
-          className={`border-b px-3 py-2 font-serif-cn font-semibold whitespace-nowrap ${
+          className={`border-b px-3 py-2 font-display font-semibold whitespace-nowrap ${
             isInk
-              ? "border-white/10 bg-white/[0.03] text-[#EBC87D]"
-              : "border-[#EAE3D5] bg-[#F7F3EA] text-[#3B322A]"
+              ? "border-white/10 bg-white/[0.03] text-[#6AD1D6]"
+              : "border-[#E2E8F0] bg-[#F4F8FB] text-[#1E293B]"
           }`}
         >
           {children}
@@ -132,7 +132,7 @@ export function MasterMarkdown({ content, isInk }: Props) {
       td: ({ children }) => (
         <td
           className={`border-b px-3 py-2 align-top ${
-            isInk ? "border-white/[0.06]" : "border-[#EFEAE0]"
+            isInk ? "border-white/[0.06]" : "border-[#EDF2F7]"
           }`}
         >
           {children}
@@ -141,7 +141,7 @@ export function MasterMarkdown({ content, isInk }: Props) {
       code: ({ children }) => (
         <code
           className={`rounded px-1.5 py-0.5 text-[13.5px] font-mono ${
-            isInk ? "bg-white/10 text-[#EBC87D]" : "bg-[#EFEAE0] text-[#7D2425]"
+            isInk ? "bg-white/10 text-[#6AD1D6]" : "bg-[#ECF3F5] text-[#0E6469]"
           }`}
         >
           {children}
@@ -154,7 +154,7 @@ export function MasterMarkdown({ content, isInk }: Props) {
   return (
     <div
       className={`min-w-0 max-w-full [&>h2+p]:mt-0 [&>h3+p]:mt-0 [&>h4+p]:mt-0 ${
-        isInk ? "text-[#DDD8CE]" : "text-[#2E2620]"
+        isInk ? "text-[#D7E1EA]" : "text-[#253240]"
       }`}
     >
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>

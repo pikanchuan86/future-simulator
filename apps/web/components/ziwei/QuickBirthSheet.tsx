@@ -29,7 +29,7 @@ const SHICHEN_OPTIONS: { label: string; hour: number }[] = [
 ];
 
 /**
- * 极简「报生辰」底抽屉：绝不出现在首页，仅在先生询问生辰或用户在侧栏修改本人资料时轻唤出。
+ * 极简「报生辰」底抽屉：绝不出现在首页，仅在大师询问生辰或侧栏修改资料时轻唤出。
  */
 export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Props) {
   const [calendar, setCalendar] = useState<"solar" | "lunar">(initial?.calendar ?? "solar");
@@ -62,7 +62,7 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0B141B]/50 backdrop-blur-[3px] sm:p-4"
       onClick={onClose}
     >
       <form
@@ -70,13 +70,13 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
         onClick={(e) => e.stopPropagation()}
         className={`w-full max-w-[420px] rounded-t-3xl sm:rounded-2xl border px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl space-y-4 ${
           isInk
-            ? "border-white/10 bg-[#141822] text-slate-100"
-            : "border-[#E3DACB] bg-[#FCF9F3] text-[#2C2520]"
+            ? "border-white/10 bg-[#121A22] text-slate-100"
+            : "border-[#DCE4EE] bg-white text-[#16202C]"
         }`}
       >
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-serif-cn text-[16px] font-bold">报一下生辰</h3>
+            <h3 className="font-display text-[16px] font-semibold">报一下生辰</h3>
             <p className="text-[12px] opacity-60 mt-0.5">只存在你本机，不上传任何账号</p>
           </div>
           <button
@@ -89,9 +89,12 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
           </button>
         </div>
 
-        {/* 性别 + 历法 */}
         <div className="grid grid-cols-2 gap-2.5 text-[13px]">
-          <div className="flex rounded-xl border border-stone-300/60 dark:border-white/10 p-1">
+          <div
+            className={`flex rounded-xl border p-1 ${
+              isInk ? "border-white/10 bg-[#0D1318]" : "border-[#DCE4EE] bg-[#F4F7FA]"
+            }`}
+          >
             {(["女", "男"] as const).map((g) => (
               <button
                 key={g}
@@ -100,8 +103,8 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
                 className={`flex-1 rounded-lg py-1.5 font-medium cursor-pointer transition ${
                   gender === g
                     ? isInk
-                      ? "bg-[#EBC87D] text-[#0E1117]"
-                      : "bg-[#9E2A2B] text-[#FCF9F3]"
+                      ? "bg-[#56C2C7] text-[#0B141A]"
+                      : "bg-[#147D83] text-white shadow-xs"
                     : "opacity-65"
                 }`}
               >
@@ -110,7 +113,11 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
             ))}
           </div>
 
-          <div className="flex rounded-xl border border-stone-300/60 dark:border-white/10 p-1">
+          <div
+            className={`flex rounded-xl border p-1 ${
+              isInk ? "border-white/10 bg-[#0D1318]" : "border-[#DCE4EE] bg-[#F4F7FA]"
+            }`}
+          >
             {(
               [
                 ["solar", "公历"],
@@ -124,8 +131,8 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
                 className={`flex-1 rounded-lg py-1.5 font-medium cursor-pointer transition ${
                   calendar === c
                     ? isInk
-                      ? "bg-white/15 text-slate-100"
-                      : "bg-[#EAE3D5] text-[#2C2520]"
+                      ? "bg-white/12 text-slate-100"
+                      : "bg-white text-[#16202C] shadow-xs"
                     : "opacity-65"
                 }`}
               >
@@ -135,9 +142,8 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
           </div>
         </div>
 
-        {/* 出生日期 */}
         <label className="block space-y-1.5">
-          <span className="text-[12px] opacity-70">出生日期</span>
+          <span className="text-[12px] opacity-65">出生日期</span>
           <input
             type="date"
             required
@@ -145,27 +151,26 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
             onChange={(e) => setDate(e.target.value)}
             className={`w-full rounded-xl border px-3.5 py-2.5 text-[14px] outline-none ${
               isInk
-                ? "border-white/12 bg-[#1A202D] text-slate-100"
-                : "border-[#DFD7C8] bg-white text-[#2C2520]"
+                ? "border-white/12 bg-[#17212B] text-slate-100 focus:border-[#56C2C7]"
+                : "border-[#D6E0EB] bg-[#F9FBFD] text-[#16202C] focus:border-[#147D83]"
             }`}
           />
         </label>
 
-        {/* 时辰 + 出生地（可选真太阳时） */}
         <div className="grid grid-cols-2 gap-2.5">
           <label className="block space-y-1.5">
-            <span className="text-[12px] opacity-70">出生时辰</span>
+            <span className="text-[12px] opacity-65">出生时辰</span>
             <select
               value={hour}
               onChange={(e) => setHour(Number(e.target.value))}
               className={`w-full rounded-xl border px-3 py-2.5 text-[13.5px] outline-none ${
                 isInk
-                  ? "border-white/12 bg-[#1A202D] text-slate-100"
-                  : "border-[#DFD7C8] bg-white text-[#2C2520]"
+                  ? "border-white/12 bg-[#17212B] text-slate-100"
+                  : "border-[#D6E0EB] bg-[#F9FBFD] text-[#16202C]"
               }`}
             >
               {SHICHEN_OPTIONS.map((opt) => (
-                <option key={opt.hour} value={opt.hour} className="text-stone-900">
+                <option key={opt.hour} value={opt.hour} className="text-slate-900">
                   {opt.label}
                 </option>
               ))}
@@ -173,21 +178,21 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-[12px] opacity-70">出生城市（选填）</span>
+            <span className="text-[12px] opacity-65">出生城市（选填）</span>
             <select
               value={cityName}
               onChange={(e) => setCityName(e.target.value)}
               className={`w-full rounded-xl border px-3 py-2.5 text-[13.5px] outline-none ${
                 isInk
-                  ? "border-white/12 bg-[#1A202D] text-slate-100"
-                  : "border-[#DFD7C8] bg-white text-[#2C2520]"
+                  ? "border-white/12 bg-[#17212B] text-slate-100"
+                  : "border-[#D6E0EB] bg-[#F9FBFD] text-[#16202C]"
               }`}
             >
-              <option value="" className="text-stone-900">
+              <option value="" className="text-slate-900">
                 不按城市校准
               </option>
               {CITY_PRESETS.map((c) => (
-                <option key={c.name} value={c.name} className="text-stone-900">
+                <option key={c.name} value={c.name} className="text-slate-900">
                   {c.name}
                 </option>
               ))}
@@ -197,8 +202,10 @@ export function QuickBirthSheet({ open, isInk, initial, onClose, onSubmit }: Pro
 
         <button
           type="submit"
-          className={`w-full rounded-2xl py-3 font-serif-cn text-[15px] font-bold tracking-wider cursor-pointer transition ${
-            isInk ? "bg-[#EBC87D] text-[#0E1117]" : "bg-[#9E2A2B] text-[#FCF9F3]"
+          className={`w-full rounded-xl py-3 font-display text-[15px] font-semibold tracking-wide cursor-pointer transition ${
+            isInk
+              ? "bg-[#56C2C7] text-[#0B141A] hover:bg-[#6BD0D5]"
+              : "bg-gradient-to-b from-[#178E95] to-[#116D73] text-white shadow-[0_6px_18px_-6px_rgba(20,125,131,0.55)]"
           }`}
         >
           报给大师起盘

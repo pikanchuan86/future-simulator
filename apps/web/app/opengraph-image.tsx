@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BRAND_RASTER_IMAGE } from "@/lib/brand";
 
-export const alt = "紫薇大师";
+export const alt = "建联大师";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -19,7 +19,7 @@ export default async function OpenGraphImage() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          background: "#faf8f4",
+          background: "#f7f9fc",
           fontFamily: "sans-serif",
         }}
       >
@@ -35,7 +35,7 @@ export default async function OpenGraphImage() {
             letterSpacing: 0,
           }}
         >
-          紫薇大师
+          建联大师
         </div>
         <div
           style={{

@@ -1,4 +1,4 @@
-// 离线生成宋韵宣纸竖版「紫微先生签文卡」PNG（适合手机保存或分享给朋友），零外网依赖。
+// 离线生成现代东方极简竖版「建联大师签文卡」PNG（复用建联官方几何折面标志），零外网依赖。
 
 export type VerdictCardInput = {
   question: string;
@@ -9,7 +9,7 @@ export type VerdictCardInput = {
 };
 
 /**
- * 从先生的回答中提取核心断语（优先取首条 `> 引用` 结论卡，其次取前 120 字清洗正文）。
+ * 从大师的回答中提取核心断语（优先取首条 `> 引用` 结论卡，其次取首段实质正文）。
  */
 export function extractVerdictQuote(markdown: string): string {
   const clean = markdown.replace(/\r\n/g, "\n").trim();
@@ -63,6 +63,41 @@ function wrapCjkLines(
   return lines;
 }
 
+function drawJianlianMark(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  strokeColor: string,
+) {
+  ctx.save();
+  const scale = size / 128;
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
+
+  ctx.beginPath();
+  ctx.moveTo(53, 59);
+  ctx.lineTo(20, 78);
+  ctx.lineTo(20, 113);
+  ctx.lineTo(53, 93);
+  ctx.lineTo(53, 41);
+  ctx.lineTo(95, 16);
+  ctx.lineTo(95, 72);
+  ctx.lineTo(66, 89);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(66, 50);
+  ctx.lineTo(66, 92);
+  ctx.lineTo(107, 113);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blob> {
   const W = 780;
   const H = 1040;
@@ -73,65 +108,52 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
   if (!ctx) throw new Error("Canvas context unavailable");
 
   const dark = Boolean(input.isInk);
-  const bg = dark ? "#10131B" : "#F6F1E7";
-  const borderOuter = dark ? "rgba(235, 200, 125, 0.28)" : "rgba(158, 42, 43, 0.22)";
-  const borderInner = dark ? "rgba(235, 200, 125, 0.14)" : "rgba(158, 42, 43, 0.12)";
-  const accent = dark ? "#EBC87D" : "#9E2A2B";
-  const textMain = dark ? "#F2ECE0" : "#261F19";
-  const textSub = dark ? "#9AA2B2" : "#7A6F62";
+  const bg = dark ? "#0D1318" : "#F7F9FC";
+  const borderOuter = dark ? "rgba(86, 194, 199, 0.24)" : "rgba(20, 125, 131, 0.20)";
+  const borderInner = dark ? "rgba(255, 255, 255, 0.08)" : "rgba(203, 215, 226, 0.65)";
+  const accent = dark ? "#56C2C7" : "#147D83";
+  const markStroke = dark ? "#E6F3F3" : "#182422";
+  const textMain = dark ? "#EDF2F7" : "#16202C";
+  const textSub = dark ? "#8FA1B3" : "#64748B";
 
-  // 宣纸底色 + 顶部微光
+  // 冰雾宣白底色 + 顶部青玉微光
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
-  const grad = ctx.createRadialGradient(W * 0.5, 160, 20, W * 0.5, 160, 560);
-  grad.addColorStop(0, dark ? "rgba(235,200,125,0.08)" : "rgba(180,140,86,0.11)");
+  const grad = ctx.createRadialGradient(W * 0.5, 130, 20, W * 0.5, 130, 560);
+  grad.addColorStop(0, dark ? "rgba(86,194,199,0.10)" : "rgba(20,125,131,0.09)");
   grad.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // 宋版书双细框
+  // 极简建筑感细框
   ctx.strokeStyle = borderOuter;
   ctx.lineWidth = 2;
   ctx.strokeRect(36, 36, W - 72, H - 72);
   ctx.strokeStyle = borderInner;
   ctx.lineWidth = 1;
-  ctx.strokeRect(46, 46, W - 92, H - 92);
+  ctx.strokeRect(48, 48, W - 96, H - 96);
 
-  // 顶部朱砂印章「微」
-  const sealX = W / 2 - 34;
-  const sealY = 96;
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.roundRect(sealX, sealY, 68, 68, 16);
-  ctx.fill();
-  ctx.strokeStyle = dark ? "rgba(16,19,27,0.35)" : "rgba(252,249,243,0.45)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(sealX + 5, sealY + 5, 58, 58, 12);
-  ctx.stroke();
-
-  ctx.fillStyle = dark ? "#10131B" : "#FCF9F3";
-  ctx.font = 'bold 34px "Songti SC", "STSong", "Noto Serif SC", Georgia, serif';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("薇", W / 2, sealY + 36);
+  // 建联官方几何折面标志
+  drawJianlianMark(ctx, W / 2, 130, 82, markStroke);
 
   // 岁次题款
-  ctx.fillStyle = textSub;
-  ctx.font = '500 20px "Songti SC", "STSong", "Noto Serif SC", serif';
-  ctx.fillText(`紫薇大师 · ${input.yearGanzhi}`, W / 2, 204);
+  ctx.fillStyle = accent;
+  ctx.font = '600 20px "PingFang SC", "Noto Sans SC", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(`建联大师 · ${input.yearGanzhi}`, W / 2, 206);
 
   // 细分隔线
   ctx.strokeStyle = borderInner;
   ctx.beginPath();
-  ctx.moveTo(120, 240);
-  ctx.lineTo(W - 120, 240);
+  ctx.moveTo(116, 244);
+  ctx.lineTo(W - 116, 244);
   ctx.stroke();
 
   // 所问之事
   ctx.textAlign = "left";
   ctx.fillStyle = textSub;
-  ctx.font = '500 20px "PingFang SC", "Noto Sans SC", sans-serif';
+  ctx.font = '500 19px "PingFang SC", "Noto Sans SC", sans-serif';
   ctx.fillText("所问", 92, 294);
 
   ctx.fillStyle = textMain;
@@ -143,19 +165,22 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
     y += 40;
   }
 
-  // 先生断语卡片区
+  // 核心断语卡
   const cardTop = Math.max(y + 28, 450);
   const verdict = extractVerdictQuote(input.answerMarkdown);
-  ctx.font = '600 32px "Songti SC", "STSong", "Noto Serif SC", Georgia, serif';
+  ctx.font = '600 31px "PingFang SC", "Noto Sans SC", "Songti SC", sans-serif';
   const vLines = wrapCjkLines(ctx, verdict, W - 220, 6);
   const cardH = Math.max(240, vLines.length * 52 + 88);
 
-  ctx.fillStyle = dark ? "rgba(255,255,255,0.035)" : "rgba(255,255,255,0.68)";
+  ctx.fillStyle = dark ? "rgba(255,255,255,0.04)" : "#FFFFFF";
   ctx.beginPath();
   ctx.roundRect(84, cardTop, W - 168, cardH, 20);
   ctx.fill();
+  ctx.strokeStyle = borderInner;
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
-  // 左侧朱砂竖条
+  // 左侧建联青玉竖条
   ctx.fillStyle = accent;
   ctx.beginPath();
   ctx.roundRect(84, cardTop + 26, 6, cardH - 52, 3);
@@ -168,7 +193,6 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
     vy += 52;
   }
 
-  // 底部命盘摘要与落款
   if (input.castSummary) {
     ctx.textAlign = "center";
     ctx.fillStyle = textSub;
@@ -178,7 +202,7 @@ export async function renderVerdictCardPng(input: VerdictCardInput): Promise<Blo
 
   ctx.textAlign = "center";
   ctx.fillStyle = textSub;
-  ctx.font = '400 18px "Songti SC", "STSong", serif';
+  ctx.font = '400 18px "PingFang SC", "Noto Sans SC", sans-serif';
   ctx.fillText("坐堂观盘 · 谈人论事 · jianlian.site", W / 2, H - 96);
 
   return new Promise<Blob>((resolve, reject) => {

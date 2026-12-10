@@ -68,6 +68,39 @@ type SavedChat = {
 const CHATS_STORAGE_KEY = "jl_ziwei_master_chats_v2";
 const SELF_BIRTH_KEY = "jl_ziwei_self_birth_v1";
 
+/**
+ * 建联官方几何折面标志（严格复用 lib/brand.ts 认证路径），支持亮/暗双色无损渲染。
+ */
+function JianlianFoldMark({
+  size = 32,
+  strokeWidth,
+  className = "",
+}: {
+  size?: number;
+  strokeWidth?: number;
+  className?: string;
+}) {
+  const sw = strokeWidth ?? (size <= 28 ? 5.2 : size <= 44 ? 3.8 : 2.5);
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 128 128"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={sw}
+      strokeLinecap="butt"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+      className={`shrink-0 ${className}`}
+    >
+      <path d="M53 59 20 78V113L53 93V41L95 16V72L66 89" />
+      <path d="M66 50V92L107 113" />
+    </svg>
+  );
+}
+
 function loadSavedChats(): SavedChat[] {
   if (typeof window === "undefined") return [];
   try {
@@ -85,7 +118,7 @@ function persistSavedChats(chats: SavedChat[]): void {
   try {
     window.localStorage.setItem(CHATS_STORAGE_KEY, JSON.stringify(chats.slice(0, 40)));
   } catch {
-    // ignore storage quota errors
+    // ignore quota errors
   }
 }
 
@@ -175,9 +208,30 @@ function buildFollowUps(lastQuestion: string, hasChart: boolean): string[] {
 }
 
 const STARTER_PROMPTS = [
-  { tag: "事业", text: "1992年3月22日早8点女，今年换工作顺不顺？" },
-  { tag: "感情", text: "最近感情很拧巴，不知道该不该继续，帮我看看" },
-  { tag: "抉择", text: "1989年农历十月十五晚上9点男，适合创业还是打工？" },
+  {
+    tag: "事业",
+    toneLight: "text-[#3267A8]",
+    toneDark: "text-[#7FB0E8]",
+    dotLight: "bg-[#3267A8]",
+    dotDark: "bg-[#7FB0E8]",
+    text: "1992年3月22日早8点女，今年换工作顺不顺？",
+  },
+  {
+    tag: "感情",
+    toneLight: "text-[#9C742E]",
+    toneDark: "text-[#DFBF7A]",
+    dotLight: "bg-[#9C742E]",
+    dotDark: "bg-[#DFBF7A]",
+    text: "最近感情很拧巴，不知道该不该继续，帮我看看",
+  },
+  {
+    tag: "抉择",
+    toneLight: "text-[#147D83]",
+    toneDark: "text-[#56C2C7]",
+    dotLight: "bg-[#147D83]",
+    dotDark: "bg-[#56C2C7]",
+    text: "1989年农历十月十五晚上9点男，适合创业还是打工？",
+  },
 ];
 
 export function ZiweiChatApp() {
@@ -223,7 +277,6 @@ export function ZiweiChatApp() {
     return () => window.cancelAnimationFrame(id);
   }, []);
 
-  // 自动调整输入框高度（单行平滑长高至 5 行，不裁切不晃动）
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -258,7 +311,6 @@ export function ZiweiChatApp() {
   const isInk = theme === "ink";
   const isEmpty = messages.length === 0;
 
-  // 智能贴底：仅当用户停留在底部附近时跟随流式输出，向上翻阅历史时绝不强拉回底部
   const handleScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -408,7 +460,6 @@ export function ZiweiChatApp() {
       }
     }
 
-    // 若在对话中识别到第二人（伴侣/对象/合伙人），自动算双盘合盘，不覆盖本人命盘
     let partnerContext = "";
     const resolvedPartner = extracted.partner ?? nextPartner;
     if (chartForPrompt && resolvedPartner) {
@@ -610,7 +661,7 @@ export function ZiweiChatApp() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `紫薇大师签文-${targetDate}.png`;
+      a.download = `建联大师签文-${targetDate}.png`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     } finally {
@@ -633,7 +684,7 @@ export function ZiweiChatApp() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `紫微原盘-${activeChartBundle.chart.solarDate}.png`;
+      a.download = `建联大师原盘-${activeChartBundle.chart.solarDate}.png`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     } finally {
@@ -641,42 +692,31 @@ export function ZiweiChatApp() {
     }
   };
 
-  // 传统朱砂双框印章组件
-  const chopSeal = (size: "sm" | "lg") => {
-    const dim = size === "lg" ? "h-14 w-14 rounded-2xl text-[24px]" : "h-8 w-8 rounded-xl text-[15px]";
-    const innerInset = size === "lg" ? "inset-[4px] rounded-[12px]" : "inset-[2.5px] rounded-[8.5px]";
-    return (
-      <div
-        className={`relative flex items-center justify-center font-serif-cn font-bold select-none shadow-sm ${dim} ${
-          isInk
-            ? "bg-gradient-to-br from-[#F0D28E] to-[#C89F4E] text-[#11141C]"
-            : "bg-gradient-to-br from-[#A82E2F] to-[#841F20] text-[#FCF8F0]"
-        }`}
-      >
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute border ${innerInset} ${
-            isInk ? "border-[#11141C]/25" : "border-[#FCF8F0]/35"
-          }`}
-        />
-        薇
-      </div>
-    );
-  };
-
-  // 极简侧边栏：品牌、新聊、往期记录、本人记忆生辰管理、昼夜切换
+  // 延续建联原生建筑感侧栏（240px，冰雾底色 + 折面标志 + 新对话 + 往期对话）
   const sidebarBody = (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-2.5">
-          {chopSeal("sm")}
-          <div>
-            <div className="font-serif-cn text-[15px] font-bold leading-none tracking-wide">
-              紫薇大师
-            </div>
-            <div className="mt-1 text-[10.5px] opacity-50">{yearGanzhi} · 坐堂断事</div>
+        <button
+          type="button"
+          onClick={handleNewChat}
+          className="flex items-center gap-2.5 text-left cursor-pointer group"
+        >
+          <div
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+              isInk
+                ? "border-white/10 bg-[#162028] text-[#E6F3F3] group-hover:border-[#56C2C7]/45"
+                : "border-[#DCE4EE] bg-white text-[#182422] shadow-2xs group-hover:border-[#147D83]/45"
+            }`}
+          >
+            <JianlianFoldMark size={24} />
           </div>
-        </div>
+          <div>
+            <div className="font-display text-[17px] font-semibold leading-none tracking-tight">
+              建联大师
+            </div>
+            <div className="mt-1 text-[10.5px] opacity-55">{yearGanzhi} · 紫微观盘</div>
+          </div>
+        </button>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
@@ -690,20 +730,21 @@ export function ZiweiChatApp() {
       <button
         type="button"
         onClick={handleNewChat}
-        className={`mt-5 flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-[13px] font-medium cursor-pointer transition ${
+        className={`mt-6 flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-[13px] font-medium cursor-pointer transition ${
           isInk
-            ? "border-white/10 bg-[#171B26] hover:border-[#EBC87D]/40 text-slate-100"
-            : "border-[#E3DDD0] bg-white hover:border-[#9E2A2B]/35 text-[#2C2520] shadow-2xs"
+            ? "border-white/10 bg-[#162028] hover:border-[#56C2C7]/45 text-slate-100"
+            : "border-[#D8E1EC] bg-white hover:border-[#147D83]/50 text-[#16202C] shadow-[0_2px_6px_rgba(20,40,60,0.03)]"
         }`}
       >
         <span className="inline-flex items-center gap-2">
-          <Plus className="w-4 h-4" />
-          新开一聊
+          <Plus className="w-4 h-4 text-[#147D83] dark:text-[#56C2C7]" />
+          新对话
         </span>
+        <ArrowUpRight className="w-3.5 h-3.5 opacity-45" />
       </button>
 
-      <div className="mt-6 flex-1 overflow-y-auto space-y-1">
-        <div className="px-2 pb-1.5 text-[11px] opacity-45">往期对话</div>
+      <div className="mt-7 flex-1 overflow-y-auto space-y-1">
+        <div className="px-2 pb-2 text-[11px] tracking-wider uppercase opacity-45">往期对话</div>
         {savedChats.length > 0 ? (
           savedChats.map((c) => (
             <div
@@ -712,14 +753,14 @@ export function ZiweiChatApp() {
               className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[12.5px] cursor-pointer transition ${
                 c.id === chatId
                   ? isInk
-                    ? "bg-white/[0.08] text-slate-100 font-medium"
-                    : "bg-[#EAE4D8] text-[#2C2520] font-medium"
-                  : "opacity-80 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+                    ? "bg-[#18242E] text-[#E8F3F5] font-medium border border-[#56C2C7]/25"
+                    : "bg-white text-[#147D83] font-medium shadow-2xs border border-[#DCE5EE]"
+                  : "opacity-80 hover:bg-white/60 dark:hover:bg-white/[0.05] border border-transparent"
               }`}
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate">{c.title}</div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] opacity-45">
+                <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] opacity-50">
                   <span>{formatShortDate(c.updatedAt)}</span>
                   {c.birthHint && <span>· {c.birthHint.date.slice(0, 4)}{c.birthHint.gender}</span>}
                 </div>
@@ -741,11 +782,10 @@ export function ZiweiChatApp() {
         )}
       </div>
 
-      {/* 已记住的生辰小条（仅侧栏内静默管理，不污染首页） */}
       {rememberedBirth && (
         <div
           className={`mt-3 rounded-xl border px-3 py-2 text-[11.5px] space-y-1 ${
-            isInk ? "border-white/[0.08] bg-white/[0.03]" : "border-[#E4DDD0] bg-[#FAF7F1]"
+            isInk ? "border-white/[0.08] bg-[#151F27]" : "border-[#DCE4EE] bg-white/80"
           }`}
         >
           <div className="flex items-center justify-between">
@@ -757,7 +797,7 @@ export function ZiweiChatApp() {
                   setMobileMenuOpen(false);
                   setBirthSheetOpen(true);
                 }}
-                className={`cursor-pointer ${isInk ? "text-[#EBC87D]" : "text-[#9E2A2B]"}`}
+                className={`cursor-pointer font-medium ${isInk ? "text-[#56C2C7]" : "text-[#147D83]"}`}
               >
                 修改
               </button>
@@ -781,33 +821,33 @@ export function ZiweiChatApp() {
 
       <div
         className={`mt-3 flex items-center justify-between border-t pt-3 px-1.5 text-[11px] ${
-          isInk ? "border-white/[0.08] text-slate-500" : "border-[#E3DDD0] text-[#8C8275]"
+          isInk ? "border-white/[0.08] text-slate-400" : "border-[#DCE4EE] text-[#6E7E90]"
         }`}
       >
-        <span>本机排盘 · 隐私不出门</span>
+        <span>离线排盘 · 本机推理</span>
         <button
           type="button"
           onClick={toggleTheme}
           aria-label="切换昼夜模式"
           className="rounded-lg p-1.5 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
         >
-          {isInk ? <Sun className="w-3.5 h-3.5 text-[#EBC87D]" /> : <Moon className="w-3.5 h-3.5" />}
+          {isInk ? <Sun className="w-3.5 h-3.5 text-[#56C2C7]" /> : <Moon className="w-3.5 h-3.5" />}
         </button>
       </div>
     </div>
   );
 
-  // 纯净输入框：零下拉、零开关、自动长高、安全区适配
+  // 建联经典玻璃内嵌倒角输入框（升级版：零多余按钮、平滑长高、青玉焦点光环）
   const composerBox = (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         void sendQuestion(input);
       }}
-      className={`w-full rounded-[24px] border transition-all ${
+      className={`w-full rounded-[20px] border transition-all duration-200 ${
         isInk
-          ? "border-white/12 bg-[#161A24] focus-within:border-[#EBC87D]/50 shadow-xl shadow-black/30"
-          : "border-[#E2DBD0] bg-white focus-within:border-[#9E2A2B]/45 shadow-[0_8px_32px_rgba(44,37,32,0.06)]"
+          ? "border-[#2B3B48] bg-[#131C24] focus-within:border-[#56C2C7] focus-within:ring-4 focus-within:ring-[#56C2C7]/12 shadow-[0_14px_36px_-14px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.05)]"
+          : "border-[#C7D4E0] bg-white focus-within:border-[#147D83] focus-within:ring-4 focus-within:ring-[#147D83]/10 shadow-[0_16px_40px_-18px_rgba(18,56,74,0.18),0_2px_6px_rgba(18,56,74,0.04),inset_0_0_0_2px_#F4F8FA]"
       }`}
     >
       <div className="flex items-end gap-2 pl-4 pr-2.5 py-2.5">
@@ -823,8 +863,8 @@ export function ZiweiChatApp() {
             }
           }}
           placeholder="报上生辰与性别，或直接说你想问的事…"
-          className={`max-h-[136px] min-h-[36px] flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-[1.55] outline-none ${
-            isInk ? "text-slate-100 placeholder:text-slate-500" : "text-[#2C2520] placeholder:text-[#9D9386]"
+          className={`max-h-[136px] min-h-[38px] flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-[1.55] outline-none ${
+            isInk ? "text-slate-100 placeholder:text-slate-500" : "text-[#16202C] placeholder:text-[#8696A7]"
           }`}
         />
 
@@ -833,7 +873,7 @@ export function ZiweiChatApp() {
             type="button"
             onClick={stopReading}
             aria-label="停一下"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#A4243B] text-white cursor-pointer transition hover:opacity-90"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#C23B4B] text-white cursor-pointer transition hover:opacity-90"
           >
             <Square className="w-3.5 h-3.5 fill-current" />
           </button>
@@ -842,10 +882,10 @@ export function ZiweiChatApp() {
             type="submit"
             disabled={!input.trim()}
             aria-label="发送"
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full cursor-pointer transition disabled:opacity-25 ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl cursor-pointer transition disabled:opacity-30 ${
               isInk
-                ? "bg-[#EBC87D] text-[#0E1117] hover:bg-[#F3D89A]"
-                : "bg-[#9E2A2B] text-[#FCF9F3] hover:bg-[#882223]"
+                ? "bg-[#56C2C7] text-[#0B141A] hover:bg-[#6BD0D5]"
+                : "bg-gradient-to-b from-[#178E95] to-[#116D73] text-white shadow-[0_4px_12px_-3px_rgba(20,125,131,0.55)] hover:brightness-105"
             }`}
           >
             <ArrowUp className="w-4 h-4 stroke-[2.3]" />
@@ -866,14 +906,14 @@ export function ZiweiChatApp() {
     <div
       className={`${isEmpty ? "min-h-dvh" : "h-dvh overflow-hidden"} w-full overflow-x-hidden flex transition-colors duration-200 ${
         isInk
-          ? "bg-[#0D1017] text-slate-100 bg-[radial-gradient(ellipse_at_60%_0%,rgba(235,200,125,0.06),transparent_55%)]"
-          : "bg-[#FAF8F4] text-[#2C2520] bg-[radial-gradient(ellipse_at_55%_0%,rgba(182,144,92,0.10),transparent_58%)]"
+          ? "bg-[#0D1318] text-slate-100 bg-[radial-gradient(ellipse_80%_46%_at_55%_-8%,rgba(86,194,199,0.11),transparent_68%)]"
+          : "bg-[#F7F9FC] text-[#16202C] bg-[radial-gradient(ellipse_85%_48%_at_55%_-10%,rgba(20,125,131,0.09),transparent_68%)]"
       }`}
     >
       {/* 桌面常驻轻侧栏 */}
       <aside
         className={`hidden lg:flex w-[240px] shrink-0 flex-col border-r px-4 py-6 sticky top-0 h-dvh ${
-          isInk ? "border-[#1D2230] bg-[#11141D]" : "border-[#EAE4D9] bg-[#F3EFE7]"
+          isInk ? "border-[#1A242D] bg-[#10171E]" : "border-[#E1E8F0] bg-[#EFF3F8]/90"
         }`}
       >
         {sidebarBody}
@@ -882,12 +922,12 @@ export function ZiweiChatApp() {
       {/* 手机侧栏抽屉 */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex lg:hidden bg-black/45 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex lg:hidden bg-[#0A131A]/45 backdrop-blur-[3px]"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
             className={`h-full w-[276px] max-w-[82vw] border-r px-4 py-5 shadow-2xl ${
-              isInk ? "border-[#1D2230] bg-[#11141D]" : "border-[#EAE4D9] bg-[#F3EFE7]"
+              isInk ? "border-[#1A242D] bg-[#10171E]" : "border-[#E1E8F0] bg-[#EFF3F8]"
             }`}
             onClick={(e) => e.stopPropagation()}
           >
@@ -898,10 +938,10 @@ export function ZiweiChatApp() {
 
       {/* 右侧主对话舞台 */}
       <div className={`flex flex-1 flex-col min-w-0 relative ${isEmpty ? "min-h-dvh" : "h-dvh overflow-hidden"}`}>
-        {/* 手机极简顶栏 */}
+        {/* 手机极简顶栏（含官方几何折面标志） */}
         <header
-          className={`lg:hidden sticky top-0 z-20 flex h-[52px] items-center justify-between px-3 border-b backdrop-blur-md ${
-            isInk ? "border-[#1D2230] bg-[#0D1017]/90" : "border-[#EFEAE0] bg-[#FAF8F4]/90"
+          className={`lg:hidden sticky top-0 z-20 flex h-[54px] items-center justify-between px-3 border-b backdrop-blur-md ${
+            isInk ? "border-[#1A242D] bg-[#0D1318]/90" : "border-[#E5ECF3] bg-[#F7F9FC]/90"
           }`}
         >
           <button
@@ -913,12 +953,22 @@ export function ZiweiChatApp() {
             <Menu className="w-5 h-5" />
           </button>
 
-          <span className="font-serif-cn text-[15.5px] font-bold tracking-[0.12em]">紫薇大师</span>
+          <button
+            type="button"
+            onClick={handleNewChat}
+            className="inline-flex items-center gap-2 cursor-pointer"
+          >
+            <JianlianFoldMark
+              size={22}
+              className={isInk ? "text-[#E6F3F3]" : "text-[#182422]"}
+            />
+            <span className="font-display text-[15.5px] font-semibold tracking-tight">建联大师</span>
+          </button>
 
           <button
             type="button"
             onClick={handleNewChat}
-            aria-label="新开一聊"
+            aria-label="新对话"
             className="rounded-lg p-2 cursor-pointer active:scale-95 transition"
           >
             <Plus className="w-5 h-5" />
@@ -932,44 +982,62 @@ export function ZiweiChatApp() {
           aria-label="切换昼夜模式"
           className={`hidden lg:inline-flex fixed top-5 right-6 z-20 rounded-full border p-2 cursor-pointer transition ${
             isInk
-              ? "border-white/10 bg-[#151923] text-[#EBC87D] hover:border-white/25"
-              : "border-[#E5DFD3] bg-white/90 text-[#6B6257] hover:border-[#CFC7B8]"
+              ? "border-white/10 bg-[#141E26] text-[#56C2C7] hover:border-white/25"
+              : "border-[#DCE4EE] bg-white/90 text-[#475569] hover:border-[#147D83]/40 shadow-2xs"
           }`}
         >
           {isInk ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
 
         {isEmpty ? (
-          /* 欢迎页：双框朱砂印、岁次题款、一句问候、纯净输入框、三句自然开场 */
-          <main className="mx-auto flex w-full max-w-[660px] flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
-            <div className="mb-4">{chopSeal("lg")}</div>
-
-            <div
-              className={`mb-2.5 text-[11.5px] font-serif-cn tracking-[0.22em] ${
-                isInk ? "text-[#EBC87D]/75" : "text-[#9E2A2B]/75"
-              }`}
-            >
-              {yearGanzhi} · 坐堂观盘
+          /* 欢迎页：官方折面标志居中浮现 + 建联青玉点缀 + 玻璃内嵌输入框 + 3 张建筑感开场卡 */
+          <main className="mx-auto flex w-full max-w-[740px] flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
+            <div className="relative mb-5 flex items-center justify-center">
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute -inset-7 rounded-full blur-2xl ${
+                  isInk ? "bg-[#56C2C7]/12" : "bg-[#147D83]/10"
+                }`}
+              />
+              <JianlianFoldMark
+                size={96}
+                strokeWidth={2.5}
+                className={`relative w-[78px] h-[78px] sm:w-[98px] sm:h-[98px] ${
+                  isInk ? "text-[#E6F3F3]" : "text-[#182422]"
+                }`}
+              />
             </div>
 
-            <h1 className="font-serif-cn text-[27px] sm:text-[34px] font-bold tracking-wide text-center leading-tight">
+            <div
+              className={`mb-2.5 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11.5px] font-medium tracking-wide ${
+                isInk
+                  ? "border-[#56C2C7]/25 bg-[#131E26]/90 text-[#72D2D6]"
+                  : "border-[#D5E4E7] bg-white/85 text-[#147D83] shadow-2xs"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${isInk ? "bg-[#56C2C7]" : "bg-[#147D83]"}`}
+              />
+              <span>建联大师 · {yearGanzhi}</span>
+            </div>
+
+            <h1 className="font-display text-[28px] sm:text-[36px] font-semibold tracking-tight text-center leading-tight">
               坐下聊，想问什么？
             </h1>
             <p
-              className={`mt-2.5 mb-7 text-center text-[13.5px] sm:text-[14.5px] max-w-[440px] leading-relaxed ${
-                isInk ? "text-slate-400" : "text-[#7A7064]"
+              className={`mt-2.5 mb-7 text-center text-[13.5px] sm:text-[14.5px] max-w-[460px] leading-relaxed ${
+                isInk ? "text-slate-400" : "text-[#64748B]"
               }`}
             >
               报上你的出生年月日时和性别，或者直接说说眼下拿不准的事。
             </p>
 
-            {/* 老访客回访时静默沿用生辰，可一键清除给别人算 */}
             {birthHint && (
               <div
-                className={`mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11.5px] ${
+                className={`mb-3.5 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11.5px] ${
                   isInk
-                    ? "border-white/10 bg-[#151923] text-slate-300"
-                    : "border-[#E5DDD0] bg-white/80 text-[#685E52]"
+                    ? "border-white/10 bg-[#141E26] text-slate-300"
+                    : "border-[#D8E2EC] bg-white/90 text-[#475569] shadow-2xs"
                 }`}
               >
                 <span>
@@ -989,33 +1057,50 @@ export function ZiweiChatApp() {
               </div>
             )}
 
-            {composerBox}
+            <div className="w-full max-w-[680px]">{composerBox}</div>
 
-            <div className="mt-5 w-full flex flex-col sm:grid sm:grid-cols-3 gap-2.5">
-              {STARTER_PROMPTS.map((item) => (
-                <button
-                  key={item.text}
-                  type="button"
-                  onClick={() => void sendQuestion(item.text)}
-                  className={`group flex flex-col justify-between gap-1.5 rounded-2xl border px-3.5 py-3 text-left cursor-pointer transition active:scale-[0.99] ${
-                    isInk
-                      ? "border-white/[0.08] bg-[#141822]/90 text-slate-300 hover:border-[#EBC87D]/35"
-                      : "border-[#E8E1D5] bg-white/75 text-[#494037] hover:border-[#9E2A2B]/35 hover:bg-white shadow-2xs"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`text-[11px] font-serif-cn font-semibold tracking-wider ${
-                        isInk ? "text-[#EBC87D]/85" : "text-[#9E2A2B]/80"
-                      }`}
-                    >
-                      {item.tag}
-                    </span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-30 group-hover:opacity-85 transition" />
-                  </div>
-                  <span className="text-[13px] leading-[1.55]">{item.text}</span>
-                </button>
-              ))}
+            {/* 致敬原建联的三张极简分类引导卡 */}
+            <div className="mt-7 w-full max-w-[680px] space-y-3">
+              <div
+                className={`flex items-center gap-3 text-[11px] tracking-wider ${
+                  isInk ? "text-slate-500" : "text-[#7A8A9C]"
+                }`}
+              >
+                <span>从一个问题开始</span>
+                <span className="h-px flex-1 bg-current opacity-20" />
+              </div>
+
+              <div className="flex flex-col sm:grid sm:grid-cols-3 gap-2.5">
+                {STARTER_PROMPTS.map((item) => (
+                  <button
+                    key={item.text}
+                    type="button"
+                    onClick={() => void sendQuestion(item.text)}
+                    className={`group flex flex-col justify-between gap-2 rounded-2xl border px-4 py-3.5 text-left cursor-pointer transition duration-200 hover:-translate-y-0.5 active:translate-y-0 ${
+                      isInk
+                        ? "border-white/[0.08] bg-[#131C24]/90 text-slate-300 hover:border-[#56C2C7]/45 hover:bg-[#16222C]"
+                        : "border-[#DCE4EE] bg-white/85 backdrop-blur-xs text-[#2B3948] hover:border-[#147D83]/45 hover:bg-white hover:shadow-[0_10px_24px_-14px_rgba(20,80,96,0.22)]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[11.5px] font-medium ${
+                          isInk ? item.toneDark : item.toneLight
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isInk ? item.dotDark : item.dotLight
+                          }`}
+                        />
+                        {item.tag}
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-30 group-hover:opacity-90 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
+                    </div>
+                    <span className="text-[13px] leading-[1.55]">{item.text}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </main>
         ) : (
@@ -1026,14 +1111,16 @@ export function ZiweiChatApp() {
               onScroll={handleScroll}
               className="flex-1 overflow-y-auto px-4 pt-5 pb-8 sm:px-6 sm:py-8"
             >
-              <div className="mx-auto max-w-[660px] space-y-6">
+              <div className="mx-auto max-w-[680px] space-y-6">
                 {messages.map((m, idx) => {
                   if (m.role === "user") {
                     return (
                       <div key={m.id} className={`flex justify-end ${idx > 0 ? "pt-2" : ""}`}>
                         <div
-                          className={`max-w-[85%] rounded-2xl rounded-tr-md px-4 py-2.5 text-[15px] leading-[1.65] ${
-                            isInk ? "bg-[#1C2230] text-slate-100" : "bg-[#EFEBE2] text-[#2C2520]"
+                          className={`max-w-[84%] rounded-2xl rounded-br-md px-4 py-2.5 text-[15px] leading-[1.65] ${
+                            isInk
+                              ? "bg-gradient-to-br from-[#1A7F85] to-[#136066] text-white shadow-[0_8px_22px_-10px_rgba(20,125,131,0.55)]"
+                              : "bg-gradient-to-br from-[#15848B] to-[#0E696F] text-white shadow-[0_10px_24px_-12px_rgba(20,125,131,0.55)]"
                           }`}
                         >
                           {m.content}
@@ -1047,31 +1134,37 @@ export function ZiweiChatApp() {
                     <article
                       key={m.id}
                       className={`space-y-3 pb-5 border-b last:border-b-0 ${
-                        isInk ? "border-white/[0.06]" : "border-[#ECE6DA]"
+                        isInk ? "border-white/[0.06]" : "border-[#E4ECF3]"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                      {/* 致敬原建联的 .answer-byline 建筑感细线抬头 */}
+                      <div className="flex items-center gap-2.5">
+                        <div className="inline-flex items-center gap-1.5 shrink-0">
+                          <JianlianFoldMark
+                            size={19}
+                            className={isInk ? "text-[#56C2C7]" : "text-[#147D83]"}
+                          />
                           <span
-                            className={`inline-flex h-6 w-6 items-center justify-center rounded-lg font-serif-cn text-[12px] font-bold ${
-                              isInk ? "bg-[#EBC87D]/20 text-[#EBC87D]" : "bg-[#9E2A2B]/12 text-[#9E2A2B]"
+                            className={`font-display text-[13.5px] font-semibold ${
+                              isInk ? "text-[#6AD1D6]" : "text-[#147D83]"
                             }`}
                           >
-                            薇
-                          </span>
-                          <span className="font-serif-cn text-[13.5px] font-semibold opacity-80">
-                            紫薇大师
+                            建联大师
                           </span>
                         </div>
-
+                        <span
+                          className={`h-px flex-1 ${
+                            isInk ? "bg-white/[0.08]" : "bg-[#E2EAF2]"
+                          }`}
+                        />
                         {m.castSummary && activeChartBundle && (
                           <button
                             type="button"
                             onClick={() => setChartModalOpen(true)}
-                            className={`inline-flex items-center gap-0.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium cursor-pointer transition ${
+                            className={`inline-flex items-center gap-0.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium cursor-pointer transition shrink-0 ${
                               isInk
-                                ? "border-[#EBC87D]/30 bg-[#EBC87D]/10 text-[#EBC87D]"
-                                : "border-[#9E2A2B]/25 bg-[#9E2A2B]/[0.06] text-[#9E2A2B]"
+                                ? "border-[#56C2C7]/35 bg-[#56C2C7]/10 text-[#6AD1D6] hover:bg-[#56C2C7]/20"
+                                : "border-[#147D83]/25 bg-[#147D83]/[0.06] text-[#147D83] hover:bg-[#147D83]/[0.12]"
                             }`}
                           >
                             看原盘
@@ -1083,7 +1176,7 @@ export function ZiweiChatApp() {
                       {m.castSummary && activeChartBundle && (
                         <div
                           className={`text-[12px] leading-snug ${
-                            isInk ? "text-slate-400" : "text-[#8A7F72]"
+                            isInk ? "text-slate-400" : "text-[#6E7F91]"
                           }`}
                         >
                           已起盘 · {m.castSummary}
@@ -1094,21 +1187,20 @@ export function ZiweiChatApp() {
                         <div
                           className={`inline-flex items-center rounded-lg px-2.5 py-1 text-[11.5px] ${
                             isInk
-                              ? "bg-[#52B788]/12 text-[#74C69D]"
-                              : "bg-[#2D6A4F]/10 text-[#2D6A4F]"
+                              ? "bg-[#56C2C7]/12 text-[#7AD6DA]"
+                              : "bg-[#147D83]/10 text-[#0F696E]"
                           }`}
                         >
                           {m.synastryNote}
                         </div>
                       )}
 
-                      {/* 优雅的思考墨点指示器 */}
                       {m.statusText && !m.content && (
                         <div className="flex items-center gap-2 py-1.5 text-[13.5px] opacity-60">
                           <span className="inline-flex gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-current animate-bounce [animation-delay:-0.25s]" />
-                            <span className="h-1.5 w-1.5 rounded-full bg-current animate-bounce [animation-delay:-0.12s]" />
-                            <span className="h-1.5 w-1.5 rounded-full bg-current animate-bounce" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#147D83] dark:bg-[#56C2C7] animate-bounce [animation-delay:-0.25s]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#147D83] dark:bg-[#56C2C7] animate-bounce [animation-delay:-0.12s]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#147D83] dark:bg-[#56C2C7] animate-bounce" />
                           </span>
                           <span>{m.statusText}</span>
                         </div>
@@ -1135,7 +1227,7 @@ export function ZiweiChatApp() {
                           <button
                             type="button"
                             onClick={() => void copyAnswer(m.id, m.content)}
-                            className="inline-flex items-center gap-1 hover:opacity-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 hover:opacity-100 hover:text-[#147D83] dark:hover:text-[#56C2C7] cursor-pointer transition"
                           >
                             {copiedId === m.id ? (
                               <Check className="w-3.5 h-3.5" />
@@ -1149,7 +1241,7 @@ export function ZiweiChatApp() {
                               type="button"
                               disabled={savingCardId === m.id}
                               onClick={() => void handleSaveVerdictCard(m, prevUserText)}
-                              className="inline-flex items-center gap-1 hover:opacity-100 cursor-pointer disabled:opacity-40"
+                              className="inline-flex items-center gap-1 hover:opacity-100 hover:text-[#147D83] dark:hover:text-[#56C2C7] cursor-pointer disabled:opacity-40 transition"
                             >
                               <ImageIcon className="w-3.5 h-3.5" />
                               {savingCardId === m.id ? "生成中…" : "存签文"}
@@ -1159,7 +1251,7 @@ export function ZiweiChatApp() {
                             <button
                               type="button"
                               onClick={() => setChartModalOpen(true)}
-                              className="inline-flex items-center gap-1 hover:opacity-100 cursor-pointer"
+                              className="inline-flex items-center gap-1 hover:opacity-100 hover:text-[#147D83] dark:hover:text-[#56C2C7] cursor-pointer transition"
                             >
                               <LayoutGrid className="w-3.5 h-3.5" />
                               看原盘
@@ -1171,7 +1263,6 @@ export function ZiweiChatApp() {
                   );
                 })}
 
-                {/* 顺着聊下去的轻巧追问胶囊（未起盘时附「快速报生辰」底抽屉入口） */}
                 {followUpSuggestions.length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {!activeChartBundle && (
@@ -1180,8 +1271,8 @@ export function ZiweiChatApp() {
                         onClick={() => setBirthSheetOpen(true)}
                         className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium cursor-pointer transition ${
                           isInk
-                            ? "border-[#EBC87D]/40 bg-[#EBC87D]/12 text-[#EBC87D]"
-                            : "border-[#9E2A2B]/30 bg-[#9E2A2B]/[0.07] text-[#9E2A2B]"
+                            ? "border-[#56C2C7]/40 bg-[#56C2C7]/12 text-[#6AD1D6]"
+                            : "border-[#147D83]/30 bg-[#147D83]/[0.07] text-[#147D83]"
                         }`}
                       >
                         <Calendar className="w-3.5 h-3.5" />
@@ -1195,8 +1286,8 @@ export function ZiweiChatApp() {
                         onClick={() => void sendQuestion(s)}
                         className={`rounded-full border px-3.5 py-1.5 text-[12.5px] cursor-pointer transition ${
                           isInk
-                            ? "border-white/10 bg-[#151923] text-slate-300 hover:border-[#EBC87D]/40"
-                            : "border-[#E5DDD0] bg-white/80 text-[#53493E] hover:border-[#9E2A2B]/35 hover:bg-white"
+                            ? "border-white/10 bg-[#141E26] text-slate-300 hover:border-[#56C2C7]/45 hover:text-[#6AD1D6]"
+                            : "border-[#DCE4EE] bg-white/90 text-[#3B4C5E] hover:border-[#147D83]/45 hover:text-[#147D83] shadow-2xs"
                         }`}
                       >
                         {s}
@@ -1209,21 +1300,20 @@ export function ZiweiChatApp() {
               </div>
             </div>
 
-            {/* 吸底安全区输入框 */}
             <div
               className={`sticky bottom-0 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5 ${
                 isInk
-                  ? "bg-gradient-to-t from-[#0D1017] via-[#0D1017]/95 to-transparent"
-                  : "bg-gradient-to-t from-[#FAF8F4] via-[#FAF8F4]/95 to-transparent"
+                  ? "bg-gradient-to-t from-[#0D1318] via-[#0D1318]/95 to-transparent"
+                  : "bg-gradient-to-t from-[#F7F9FC] via-[#F7F9FC]/95 to-transparent"
               }`}
             >
-              <div className="mx-auto max-w-[660px]">{composerBox}</div>
+              <div className="mx-auto max-w-[680px]">{composerBox}</div>
             </div>
           </main>
         )}
       </div>
 
-      {/* 按需呼出的极简「报生辰」底抽屉（仅在用户主动点击时出现） */}
+      {/* 按需呼出的极简「报生辰」底抽屉 */}
       <QuickBirthSheet
         key={birthSheetOpen ? `qb-${birthHint?.date ?? "new"}` : "qb-closed"}
         open={birthSheetOpen}
@@ -1236,45 +1326,49 @@ export function ZiweiChatApp() {
       {/* 按需呼出的 4×4 交互原盘弹层 */}
       {chartModalOpen && activeChartBundle && focusPalace && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0B141B]/55 backdrop-blur-[3px] sm:p-4"
           onClick={() => setChartModalOpen(false)}
         >
           <div
             className={`flex max-h-[94dvh] w-full max-w-[960px] flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border shadow-2xl ${
-              isInk ? "border-[#232938] bg-[#0D1017]" : "border-[#E0D6C3] bg-[#F3EDE2]"
+              isInk ? "border-[#23303B] bg-[#0D1318]" : "border-[#D8E2EC] bg-[#F3EDE2]"
             }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div
               className={`flex items-center justify-between gap-2 border-b px-3 sm:px-4 py-2.5 text-xs ${
-                isInk ? "border-[#222836] bg-[#11141C]" : "border-[#E0D6C3] bg-[#FCF9F3]"
+                isInk ? "border-[#1E2A34] bg-[#111921]" : "border-[#DCE4EE] bg-white"
               }`}
             >
               <div className="flex items-center gap-2">
-                <span className="font-serif-cn font-bold text-[13px]">原盘星象</span>
+                <JianlianFoldMark
+                  size={18}
+                  className={isInk ? "text-[#56C2C7]" : "text-[#147D83]"}
+                />
+                <span className="font-display font-semibold text-[13px]">原盘星象</span>
                 <button
                   type="button"
                   disabled={exportingChart}
                   onClick={() => void handleExportChartPng()}
                   className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${
-                    isInk ? "border-white/10" : "border-[#DFD5C2]"
+                    isInk ? "border-white/10" : "border-[#D8E2EC]"
                   }`}
                 >
                   <Download className="w-3 h-3" />
                   {exportingChart ? "存图中…" : "存盘图"}
                 </button>
-                <div className="inline-flex sm:hidden rounded-lg border border-stone-300 dark:border-white/10 p-0.5">
+                <div className="inline-flex sm:hidden rounded-lg border border-slate-300 dark:border-white/10 p-0.5">
                   <button
                     type="button"
                     onClick={() => setMobileFocus(false)}
-                    className={`rounded px-1.5 py-0.5 text-[10.5px] ${!mobileFocus ? "bg-[#9E2A2B] text-white" : "opacity-65"}`}
+                    className={`rounded px-1.5 py-0.5 text-[10.5px] ${!mobileFocus ? "bg-[#147D83] text-white" : "opacity-65"}`}
                   >
                     <LayoutGrid className="w-3 h-3 inline mr-0.5" />全盘
                   </button>
                   <button
                     type="button"
                     onClick={() => setMobileFocus(true)}
-                    className={`rounded px-1.5 py-0.5 text-[10.5px] ${mobileFocus ? "bg-[#9E2A2B] text-white" : "opacity-65"}`}
+                    className={`rounded px-1.5 py-0.5 text-[10.5px] ${mobileFocus ? "bg-[#147D83] text-white" : "opacity-65"}`}
                   >
                     <SquareMenu className="w-3 h-3 inline mr-0.5" />单宫
                   </button>
@@ -1335,10 +1429,10 @@ export function ZiweiChatApp() {
 
             <div
               className={`flex items-center justify-between gap-2 border-t px-4 py-2.5 pb-[max(10px,env(safe-area-inset-bottom))] text-xs ${
-                isInk ? "border-[#222836] bg-[#11141C]" : "border-[#E0D6C3] bg-[#FCF9F3]"
+                isInk ? "border-[#1E2A34] bg-[#111921]" : "border-[#DCE4EE] bg-white"
               }`}
             >
-              <span className="font-serif-cn truncate">
+              <span className="font-display truncate">
                 已点：<strong>{focusPalace.name}</strong>[{focusPalace.heavenlyStem}
                 {focusPalace.earthlyBranch}]
               </span>
@@ -1350,8 +1444,10 @@ export function ZiweiChatApp() {
                     `大师，顺便帮我细看一下我的「${focusPalace.name}」，今年这里有什么讲究？`,
                   );
                 }}
-                className={`rounded-xl px-3.5 py-1.5 font-serif-cn font-bold cursor-pointer shrink-0 ${
-                  isInk ? "bg-[#EBC87D] text-[#0B0D12]" : "bg-[#9E2A2B] text-[#FCF9F3]"
+                className={`rounded-xl px-3.5 py-1.5 font-display font-semibold cursor-pointer shrink-0 ${
+                  isInk
+                    ? "bg-[#56C2C7] text-[#0B141A]"
+                    : "bg-[#147D83] text-white shadow-xs"
                 }`}
               >
                 问大师这一宫
