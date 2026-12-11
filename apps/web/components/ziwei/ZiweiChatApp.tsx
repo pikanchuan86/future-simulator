@@ -1117,7 +1117,7 @@ export function ZiweiChatApp() {
     </div>
   );
 
-  // 苹果风 48px 液滴捏出输入框：空态为极简一体玻璃胶囊；打字或生成中从右侧液态「捏」出 48×48 圆形发送/停止液滴
+  // 48px 液态玻璃输入框：发送键始终可见（空态嵌于右侧置灰，输入或生成中点亮并液态分离成独立圆滴）
   const hasDroplet = Boolean(input.trim()) || loading;
   const composerBox = (
     <div ref={composerWrapRef} className="w-full">
@@ -1145,7 +1145,7 @@ export function ZiweiChatApp() {
 
         <div
           className="relative z-10 flex h-full w-full items-center pl-4 transition-[padding] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
-          style={{ paddingRight: hasDroplet ? 72 : 16 }}
+          style={{ paddingRight: hasDroplet ? 72 : 52 }}
         >
           <textarea
             ref={textareaRef}
@@ -1167,28 +1167,26 @@ export function ZiweiChatApp() {
           />
         </div>
 
-        {/* 右侧 48×48 液滴操作键：由 WebGL2 GlassLayer 原生捏出与融回 */}
+        {/* 右侧 48×48 发送/停止键：常驻可见，空态融入胶囊右端，输入或生成中液态捏出独立圆滴 */}
         <button
           data-glass-drop=""
           type={loading ? "button" : "submit"}
           onClick={loading ? stopReading : undefined}
           disabled={!hasDroplet}
-          aria-hidden={!hasDroplet || undefined}
-          tabIndex={hasDroplet ? 0 : -1}
           aria-label={loading ? "停一下" : "发送"}
-          className={`absolute top-0 right-0 z-10 flex h-12 w-12 items-center justify-center rounded-full cursor-pointer outline-none transition-all duration-250 ease-[cubic-bezier(.2,.8,.2,1)] ${
-            hasDroplet
-              ? "opacity-100 scale-100 pointer-events-auto"
-              : "opacity-0 scale-75 pointer-events-none"
-          }`}
+          className="absolute top-0 right-0 z-10 flex h-12 w-12 items-center justify-center rounded-full cursor-pointer disabled:cursor-not-allowed outline-none"
         >
           <span
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition-transform active:scale-90 ${
+            className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200 ${
               loading
-                ? "bg-[#D93848] text-white"
-                : isInk
-                  ? "bg-[#56C2C7] text-[#0A0B0D]"
-                  : "bg-[#147D83] text-white"
+                ? "bg-[#D93848] text-white active:scale-90"
+                : hasDroplet
+                  ? isInk
+                    ? "bg-[#56C2C7] text-[#0A0B0D] active:scale-90"
+                    : "bg-[#147D83] text-white active:scale-90"
+                  : isInk
+                    ? "bg-white/12 text-[#8E8E93]"
+                    : "bg-[#147D83]/22 text-white"
             }`}
           >
             {loading ? (
